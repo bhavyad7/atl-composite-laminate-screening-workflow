@@ -1,0 +1,41 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+*.egg-info/
+.venv/
+venv/
+env/
+.ipynb_checkpoints/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+
+# ANSYS and solver-generated artifacts
+*.rst
+*.rth
+*.rmg
+*.full
+*.esav
+*.db
+*.lock
+*.mntr
+*.gst
+*.dsp
+*.aapresults
+*.err
+*.log
+
+# Workbench runtime directories
+*_files/
+session_files/
+user_files/
+_ProjectScratch/
+
+# Archives and temporary outputs
+*.tmp
+*.bak
+*.swp

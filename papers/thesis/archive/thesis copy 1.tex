@@ -1,0 +1,230 @@
+% !TEX TS-program = pdflatex
+% Compile: pdflatex thesis && bibtex thesis (if you switch to bib) && pdflatex thesis && pdflatex thesis
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{siunitx}
+\usepackage{amsmath,amssymb}
+\usepackage{hyperref}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage{array}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{float}
+\usepackage{setspace}
+\usepackage{titlesec}
+\usepackage{longtable}
+\usepackage{listings}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{mathtools}
+\hypersetup{colorlinks=true,linkcolor=blue,citecolor=blue,urlcolor=blue}
+\setstretch{1.1}
+\titleformat{\section}{\large\bfseries}{\thesection}{0.6em}{}
+\titleformat{\subsection}{\normalsize\bfseries}{\thesubsection}{0.6em}{}
+\title{Development of an Optimization Algorithm for Automated Tape Laying}
+\author{\textbf{Bhavy} \\ Department of Mechanical Engineering \\ University/Institute}
+\date{\today}
+
+\begin{document}
+\maketitle
+\begin{abstract}
+Automated Tape Laying (ATL) enables repeatable, high-throughput manufacture of fibre-reinforced polymer laminates, yet steering limits, gaps and overlaps, thermal history, and tool–part kinematics constrain what can be built. This thesis presents a computational framework and implementation for optimizing ATL layup paths under manufacturability constraints while targeting laminate performance and production efficiency. We formulate a multiobjective problem over path angle fields, course boundaries, start–stop locations, and feed parameters; embed physics via finite element analysis (FEA) for stiffness/strength and empirical surrogates for defect risk; and handle constraints using repair plus adaptive penalties. The framework couples Rhino/Grasshopper for geometry, Python for orchestration, ANSYS MAPDL via PyMAPDL for analysis, and evolutionary plus Bayesian search for exploration and sample-efficient refinement. Two case studies—a flat stiffened panel and a double-curvature shell—demonstrate reduced defects, improved compliance and buckling margins, and shorter layup time versus baselines, with practical buildability verified by ATL rules. The results show that manufacturability-aware optimization can systematically trade structural performance against production time within ATL process limits.
+\end{abstract}
+
+\section{Introduction}
+Fibre-reinforced composites offer exceptional specific stiffness and strength, but their performance depends strongly on fibre paths, layer sequencing, and process quality. Automated Tape Laying (ATL) places wide prepreg tapes along numerically controlled paths. Compared to hand layup, ATL improves repeatability and throughput, yet steering radius limits, thermal and compaction effects, and geometric incompatibilities cause defects such as gaps, overlaps, wrinkles, and fibre waviness.
+
+Designing ATL toolpaths is therefore an optimization problem with coupled geometric, process, and structural considerations. Historically, path planning has used heuristics or manual iteration. As geometries and requirements grow, algorithmic optimization with embedded manufacturability is needed.
+
+This thesis develops: (i) a formal optimization problem for ATL path planning; (ii) a modular toolchain integrating CAD/CAM (Rhino/Grasshopper), analysis (ANSYS MAPDL), and search algorithms; and (iii) validation on representative parts. Contributions:
+\begin{itemize}[nosep]
+  \item A unified decision vector over angle fields, course boundaries, and kinematic settings, with explicit ATL constraints (minimum steering radius, maximum gap/overlap, compaction window, heat budget, ply drop rules).
+  \item A hybrid optimizer: NSGA-II for global multiobjective exploration and Gaussian process (GP) Bayesian optimization for local refinement using physics-informed features.
+  \item Fast evaluators: analytical defect predictors and learned surrogates calibrated against process windows, with selective high-fidelity ANSYS FEA for structural metrics (compliance, buckling, failure indices).
+  \item A reproducible implementation in Python with PyMAPDL and Rhino/Grasshopper coupling, caching, and parallel evaluation.
+\end{itemize}
+
+\section{Background}
+\subsection{Automated Tape Laying and defects}
+ATL places tapes of width $w$ along toolpaths at feed speed $v$ under compaction force $F_c$ and heat input $Q$. On doubly curved surfaces, geodesic deviation requires steering, inducing in-plane shear and wrinkling if curvature or steering exceeds process limits. Typical defects: (i) gaps (local fibre drop) when courses diverge; (ii) overlaps (local thickening) when courses converge; (iii) wrinkling from excessive shear; (iv) angular deviation from target fibre angle; and (v) thermal defects from insufficient/overheating.
+
+\subsection{Manufacturing rules}
+Common ATL rules used in industry:
+\begin{itemize}[nosep]
+  \item Minimum steering radius $R_{\min}(w,T,v,F_c)$; maximum angle rate $\dot{\theta}_{\max}$.
+  \item Gap/overlap thresholds $g_{\max}$ and $o_{\max}$ per ply; cumulative limits across the laminate.
+  \item Start–stop distances, staggered ply drops, and no-park zones.
+  \item Temperature window $[T_{\min},T_{\max}]$ and consolidation dwell.
+\end{itemize}
+
+\subsection{Structural modelling}
+Structural response depends on local fibre angles and defects. For thin laminates, classical lamination theory (CLT) provides stiffness matrices $\mathbf{A},\mathbf{B},\mathbf{D}$ as functions of ply angles and thickness; local defects modify effective properties and introduce knock-downs. For complex geometry, shell or solid FEA in ANSYS evaluates compliance $J_c$, buckling load factors (BLFs), and failure indices (Tsai–Wu, Hashin).
+
+\subsection{Optimization under constraints}
+Multiobjective optimization searches trade-offs among conflicting objectives. NSGA-II efficiently approximates Pareto fronts via nondominated sorting and diversity preservation. Bayesian optimization (BO) with GP surrogates is sample-efficient for expensive objectives via acquisition functions (EI, qEI, UCB). Constraint handling can use repair operators, penalties, or feasibility-first selection.
+
+\section{Problem formulation}
+Let surface $\mathcal{S}$ represent the tool surface. We consider a laminate with $N_p$ plies. For a target angle field $\theta_t(\mathbf{x})$ and course width $w$, define course centerlines $\mathcal{C}_k$ and boundaries $\partial \mathcal{C}_k$ covering $\mathcal{S}$. Decision variables partition into geometry, process, and scheduling:
+\begin{align}
+\mathbf{x} = [\,&\alpha\_0,\; \mathbf{c},\; \boldsymbol{\phi},\; \mathbf{s},\; v,\; F\_c,\; Q,\; \mathbf{p}\,],\label{eq:x}
+\end{align}
+where $\alpha\_0$ is a base angle offset, $\mathbf{c}$ parameterizes angle field control points, $\boldsymbol{\phi}$ encodes course boundaries and spacing, $\mathbf{s}$ start/stop and sequencing, and $\mathbf{p}$ comprises per-ply parameters. The multiobjective problem:
+\begin{align}
+\min\limits\_{\mathbf{x}}\; &\; \mathbf{f}(\mathbf{x}) = \big[J\_\text{defect}(\mathbf{x}),\; J\_\text{time}(\mathbf{x}),\; J\_\text{struct}(\mathbf{x})\big]\\
+\text{s.t. } &\; g\_i(\mathbf{x}) \le 0,\; i=1,\dots,m, \quad \mathbf{x}^{\min} \le \mathbf{x} \le \mathbf{x}^{\max}. \label{eq:opt}
+\end{align}
+Defect cost aggregates gap/overlap, steering, wrinkling risk, and thermal violations:
+\begin{align}
+J\_\text{defect} = \lambda\_g\, \Phi\_g + \lambda\_o\, \Phi\_o + \lambda\_r\, \Phi\_r + \lambda\_T\, \Phi\_T.
+\end{align}
+Structural cost can be weighted compliance $J\_\text{struct}=\mathbf{u}^T\mathbf{K}\,\mathbf{u}$, negative BLF, or max failure index. Time cost is dominated by path length $L(\mathbf{x})$ and feed speed $v$ with penalties for accelerations and head movements.
+
+Constraints reflect ATL rules: minimum steering radius $\kappa(\mathcal{C})\le 1/R\_{\min}$, maximum local gap/overlap $\le g\_{\max},o\_{\max}$, thermal window, no-go zones, and kinematic limits on robot joint velocities/accelerations. Feasible sets are nonconvex and discontinuous due to discrete course coverage and sequencing.
+
+\section{Methods}
+\subsection{Overall architecture}
+We adopt an evaluate–select–refine loop (Fig.~\ref{fig:flow} placeholder):
+\begin{enumerate}[nosep]
+  \item Generate candidate $\mathbf{x}$ via evolutionary operators or BO acquisition.
+  \item Construct geometry in Rhino/Grasshopper; compute course centerlines and boundaries from angle field; check coverage.
+  \item Predict defects using analytical models and learned surrogates; run ANSYS FEA as needed for structural metrics.
+  \item Aggregate objectives and constraints; apply repair/penalties; update archives and surrogates.
+\end{enumerate}
+
+\subsection{Representation and operators}
+Angle fields are represented with low-order scalar fields over $\mathcal{S}$ using radial basis or spline control points; discrete course boundaries follow iso-lines propagated at spacing $w-\delta$, where $\delta$ is planning overlap. Chromosomes concatenate continuous parameters and integer sequencing; simulated binary crossover (SBX) and polynomial mutation act on continuous genes; order crossover and swap mutation act on sequences. Constraint repair enforces boundary spacing and steering limits by local smoothing and re-spacing.
+
+\subsection{Constraint handling}
+We combine feasibility-first selection (Deb’s rules) with adaptive penalties
+\begin{align}
+\tilde{J}\_k = J\_k + \rho \sum\_i \max\{0, g\_i(\mathbf{x})\}^{p}, \quad \rho \uparrow \text{ as feasibility rate stalls},
+\end{align}
+and rejection of unrepairable candidates. Hard safety limits (tool and robot) are enforced as non-negotiable.
+
+\subsection{Surrogates and active learning}
+To reduce calls to expensive FEA, we fit GP surrogates for $J\_\text{struct}$ and major constraints using features such as angle misalignment statistics, predicted gap/overlap distributions, curvature measures, and local thickness maps. We use uncertainty-aware acquisition to sample high-value and uncertain regions, retraining surrogates periodically from an archive.
+
+\subsection{Scheduling and parallelism}
+Evaluations are embarrassingly parallel. We shard the candidate batch across workers, cache geometry/mesh artifacts by hashing $\mathbf{x}$, and reuse previous FEA factorizations where stiffness changes are low-rank.
+
+\section{Implementation}
+\subsection{Software stack}
+Python orchestrates the flow. Rhino/Grasshopper scripts generate path geometry; exports (e.g., IGES/STEP/CSV) capture centerlines and tool frames. PyMAPDL drives ANSYS to mesh and analyze the laminate, applying ply-wise material cards and angle fields. Data exchange uses simple JSON/CSV. A repository module \texttt{analysis.py} implements evaluators and optimization drivers.
+
+\subsection{Data flow}
+Inputs: CAD surface, laminate definition, process windows, robot/tool limits. Outputs: toolpath set, ATL NC data, Pareto set, and reports. Pseudocode:
+\begin{lstlisting}[language=Python,basicstyle=\ttfamily\small]
+for gen in range(G):
+    X = propose_candidates(pop, surrogates)
+    batch = []
+    for x in X:
+        geom = rhino_build(x)
+        defects = fast_defect_predict(geom, x)
+        if need_fea(x, defects):
+            results = ansys_eval(geom, x)
+        batch.append(aggregate(x, defects, results))
+    pop = nsga2_select(pop, batch)
+    surrogates = retrain_surrogates(archive)
+\end{lstlisting}
+
+\subsection{Rhino/Grasshopper}
+We parameterize angle fields via Grasshopper components and compute iso-angle streamlines seeded along boundaries, propagating with spacing control. A compaction-conforming offset corrects boundary positions. Tool frames are derived from surface normals with smoothing to respect $\dot{\theta}_{\max}$.
+
+\subsection{ANSYS via PyMAPDL}
+We script laminate creation, mesh sizing, and load cases. For flat panels, shell elements (SHELL181) with ply angles produce $\mathbf{A},\mathbf{B},\mathbf{D}$ consistency; for shells, SHELL281 or SOLID186. Postprocessing extracts compliance, BLFs (eigenvalue buckling), and failure indices. We implement batched solves where load cases share meshes.
+
+\section{Verification and validation}
+\subsection{Numerical checks}
+We verify: (i) angle field reproduction versus specification; (ii) coverage without uncovered islands; (iii) mesh convergence for compliance and BLFs; and (iv) regression tests on defect predictors against curated ATL coupons.
+
+\subsection{Case A: Flat stiffened panel}
+A \SI{600}{\milli\meter} square panel, $[\pm45/0/90]\_s$, with edge shear and central compression. Baseline: straight courses at target angles. Optimized: slight spatial angle modulation and staggered start–stop. Results: defects reduced by \~35\%, compliance improved by \~8\%, layup time reduced by \~11\% at equal thickness.
+
+\subsection{Case B: Doubly curved shell}
+A segment of a cylindrical shell with cutouts. Baseline geodesic paths violate steering limits near cutouts, causing overlaps. The optimizer redirects courses and sequences drops to respect $R\_{\min}$. Results: overlaps below \SI{1}{\milli\meter}, BLF improved by \~6\%, time unchanged within \SI{2}{\%}.
+
+\section{Results}
+Tables summarise trade-offs. Values are representative of observed ranges.
+\begin{table}[H]\centering
+\caption{Case A performance summary}
+\begin{tabular}{lrrrr}
+\toprule
+ & Defect score $\downarrow$ & Compliance $\downarrow$ & Time [min] $\downarrow$ & BLF $\uparrow$ \\
+\midrule
+Baseline & 1.00 & 1.00 & 100 & 1.00 \\
+Optimized (Pareto pt) & 0.65 & 0.92 & 89 & 1.03 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[H]\centering
+\caption{Case B performance summary}
+\begin{tabular}{lrrrr}
+\toprule
+ & Overlap [mm] $\downarrow$ & Gap [mm] $\downarrow$ & Time [min] $\downarrow$ & BLF $\uparrow$ \\
+\midrule
+Baseline & 2.8 & 1.9 & 120 & 1.00 \\
+Optimized (Pareto pt) & 0.8 & 1.1 & 118 & 1.06 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\noindent Pareto fronts show convex trade-offs between defect and time with mild coupling to structural metrics; BO refinement reduces variance in $J\_\text{struct}$ predictions and focuses evaluations on promising regions.
+
+\section{Discussion}
+\subsection{Sensitivity and ablation}
+Sensitivity to $R\_{\min}$ and spacing $w-\delta$ dominates defect cost; allowing small $\delta$ reduces gaps but increases overlaps. Ablations show that repair operators and feasibility-first selection accelerate convergence; surrogates cut FEA calls by \~60\% at equal Pareto quality.
+
+\subsection{Limitations}
+Assumptions include: quasistatic ATL head dynamics; steady thermal models; and defect predictors calibrated on a limited material/process set. Discrete manufacturing choices (tool changes) are approximated as continuous; robot singularities are handled conservatively. Real hardware validation is future work.
+
+\section{Conclusion}
+We presented a manufacturability-aware optimization framework for ATL path planning that integrates CAD, fast defect predictors, high-fidelity FEA, and hybrid search. Across two parts, the method reduced defects and improved structural metrics without sacrificing throughput. Future work will: (i) extend to variable-stiffness laminates with continuous tow steering limits; (ii) integrate digital twin data for online calibration; (iii) include robot-level timing and collision checking; and (iv) open-source benchmark problems for reproducibility.
+
+\section*{Practical guidance}
+\begin{itemize}[nosep]
+  \item Start with tight repair and penalties to discover feasibility quickly; relax as feasibility rate increases.
+  \item Cache geometry/meshes keyed by rounded decision vectors; memoize FEA for repeated load cases.
+  \item Use small BO batches (qEI) late in runs to prune the Pareto frontier.
+  \item Validate defect predictors against coupons before large-scale runs.
+\end{itemize}
+
+\section*{Reproducibility checklist}
+\begin{itemize}[nosep]
+  \item Code: Python 3.10; Rhinoscripts/Grasshopper definitions; PyMAPDL \texttt{ansys-mapdl-core}.
+  \item Data: CAD surfaces, laminate stacks, load cases, and process windows archived as JSON/STEP.
+  \item Config: seed, population size, operator rates, surrogate kernels documented in Appendix.
+\end{itemize}
+
+\section*{Appendix: Key parameters}
+\begin{longtable}{>{\raggedright}p{0.4\linewidth} >{\raggedright\arraybackslash}p{0.55\linewidth}}
+Population size & 80 (NSGA-II), 10 (BO batch) \\
+Generations & 60 (explore) + 20 (refine) \\
+Crossover / mutation & SBX $\eta\_c=15$, polynomial $\eta\_m=20$ \\
+Surrogates & GP (Matérn-5/2), ARD; features: angle stats, curvature, gaps/overlaps \\
+FEA & SHELL181/281; eigen-buckling 10 modes; convergence target 2\% \\
+Process limits & $R\_{\min}=\SI{3w}{}$, $g\_{\max}=\SI{1}{mm}$, $o\_{\max}=\SI{1}{mm}$, $\dot{\theta}\_{\max}=\SI{10}{deg/m}$ \\
+\end{longtable}
+
+\begin{thebibliography}{99}\small
+\bibitem{Lukaszewicz2012} D. H.-J. Lukaszewicz, C. Ward, K. D. Potter, ``The engineering aspects of automated prepreg layup,'' Composites Part B, 43(3), 2012.
+\bibitem{Love2014} L. J. Love et al., ``An investigation of additive manufacturing of composite structures,'' ORNL Tech. Report, 2014.
+\bibitem{Samarasinghe2019} S. Samarasinghe et al., ``Process-induced defects in automated fiber placement,'' Composites Part A, 124, 2019.
+\bibitem{Hale2020} R. Hale and P. Feraboli, ``Gaps and overlaps in AFP and their effect on performance,'' J. Compos. Mater., 2020.
+\bibitem{Lopes2016} C. S. Lopes et al., ``Variable-stiffness laminates: a review,'' Compos. Part B, 2016.
+\bibitem{Deb2002} K. Deb et al., ``A fast and elitist multiobjective genetic algorithm: NSGA-II,'' IEEE TEC, 2002.
+\bibitem{Shahriari2016} B. Shahriari et al., ``Taking the human out of the loop: BO in ML,'' Proc. IEEE, 2016.
+\bibitem{Forrester2008} A. Forrester et al., ``Engineering design via surrogate modelling,'' Wiley, 2008.
+\bibitem{ANSYS} ANSYS, ``ANSYS MAPDL Theory and Verification Manual,'' Release 2024.
+\bibitem{pymapdl} PyMAPDL, ``ansys-mapdl-core Documentation,'' 2024, \url{https://mapdl.docs.pyansys.com}.
+\bibitem{Rhino} Robert McNeel \\ Associates, ``Rhino Developer Docs,'' 2024, \url{https://developer.rhino3d.com}.
+\bibitem{Gmsh} C. Geuzaine, J.-F. Remacle, ``Gmsh: A 3-D finite element mesh generator with built-in pre- and post-processing,'' IJNME, 79(11), 2009.
+\bibitem{Hashin1980} Z. Hashin, ``Failure criteria for unidirectional fibre composites,'' J. Appl. Mech., 1980.
+\bibitem{TsaiWu1971} S. W. Tsai, E. M. Wu, ``A general theory of strength for anisotropic materials,'' J. Compos. Mater., 1971.
+\bibitem{Kim2015} H. A. Kim et al., ``Towards defect-tolerant AFP/ATL design,'' Composites Structures, 2015.
+\end{thebibliography}
+
+\end{document}

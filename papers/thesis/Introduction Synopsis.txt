@@ -1,0 +1,27 @@
+Development of an Optimization Algorithm for Automated Tape Laying
+
+Automated Tape Laying:
+• Automated manufacturing process to place fiber tapes onto a tooling surface
+• Tapes placed layer by layer in the desired orientation
+• Possible to create lightweight a stiff composites by optimizing fiber orientations for the specific load cases Optimization
+
+State of the Art:
+• Algorithms like topology optimization assume continuous material distribution and neglect manufacturing.
+• Optimization is performed at the macro scale, with no direct representation of individual tape paths resulting in a theoretically optimal but not manufacturable solution.
+
+Goal:
+• Optimization should use the discrete tape geometrical shape and include the manufacturing constraints (e.g. minimum tape length, number of tapes that can be placed simultaneously, maximum tape steering…)
+• Optimization needs to optimizes booth material usage and manufacturability for a given mechanical performance
+What is the ITFT already doing: 
+Parametric model in Rhino/Grasshopper for programming the robotic arm
+Simulation of the fiber-reinforced composite material in Ansys.
+Tasks
+Material Optimization of a Fiber-Reinforced Composites at the Tape Level
+• Investigation of Various Optimization Algorithms
+• Comparing the different algorithms based on 1–3 use cases.
+• Focused on numerical effort, computational speed, and optimization quality.
+• Development of a Parametric Model
+• Model individual tapes for each layer in the composite.
+• Creation of an Interface to the Simulation Software
+• Coupling with ANSYS via pymapdl (Python MAPDL interface).
+

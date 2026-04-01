@@ -1,0 +1,2 @@
+algorithm,Final objective (median),Final objective (IQR),Stiffness loss % (median),Max curvature (median),Min tape length mm (median),Wall time s (median)
+Nelder-Mead,0.17759627080522478,0.0,,,,

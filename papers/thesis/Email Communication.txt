@@ -1,0 +1,36 @@
+Email - 1 (SENT)
+Hello Prof. Marco Aiello,
+To keep you updated, with the current workings on the Research Project "Development of an Optimization Algorithm for Automated Tape Laying" at the Institut für Textil- und Fasertechnologien, Universität Stuttgart and the Deutsche Institute für Textil- und Faserforschung, Denkendorf, which will be internally reviewed by you.
+I have spent the last month trying to make a reproducible analysis pipeline that would help optimize Automated Tape Laying at the tape level while keeping manufacturability in mind. The code now connects analytical laminate theory with a strong ANSYS workflow, which lets us compare tape orientations and layups to how well the structure works. The pipeline connects analytical laminate theory with a fully automated ANSYS workflow to check the orientations and layups of tape.
+I fixed some integration problems like Invalid Plies, Invalid Material Data, and Solver Failure. And will now work further to research about the new techniques to do the entire automation process efficiently and will less computational power to be used for future projects by the institute.
+If you have any questions, please do ask me about them. Thank you.
+Best Regards,
+Bhavya Doshi
+
+Email - 2 (SENT)
+Hello Prof. Marco Aiello,
+To keep you further updated with the ongoing work on the Research Project "Development of an Optimization Algorithm for Automated Tape Laying" at the Institut für Textil- und Fasertechnologien, Universität Stuttgart and the Deutsche Institute für Textil- und Faserforschung, Denkendorf.
+Following the initial pipeline development according to the previous mail, I have been focusing on building a robust computational framework that bridges parametric geometry generation with analytical and numerical simulation methods. The work has progressed in three main directions: implementing Classical Laminate Theory for rapid stiffness evaluation, developing automated geometry generation capabilities using Gmsh, and integrating material properties from the institute's XML database for details on the proprietary material properties to be used for the further analysis.
+The CLT implementation now computes ABD stiffness matrices for arbitrary layup configurations, enabling design evaluations. I've also developed Gmsh-based geometry generators for rectangular plates and some complex geometries including trapezoid sections and plates with cutouts, which are relevant for industrial applications. A significant achievement was successfully parsing and integrating material properties from the XML databank, allowing seamless material definition.
+Additionally, I established a hybrid simulation strategy that combines fast analytical CLT predictions with selective high-fidelity FEA validation through PyMAPDL. This approach balances computational efficiency with accuracy, which will be essential for the optimization phase. The next steps involve implementing of the optimization algorithms and conducting systematic benchmarking studies.
+Also, can you please confirm how many pages are required for making the Research Project Documentation. And I am planning to submit the final document to you, by the end of January, as per the current schedule.
+If you have any questions or suggestions, please let me know. Thank you.
+Best Regards,
+Bhavya Doshi
+
+Email - 3 (SENT)
+Hello Prof. Marco Aiello,
+To give you the furthe update on the Research Project "Development of an Optimization Algorithm for Automated Tape Laying" at the Institut für Textil- und Fasertechnologien, Universität Stuttgart and the Deutsche Institute für Textil- und Faserforschung, Denkendorf.
+The project has reached completion with successful implementation and validation of the optimization framework. I implemented five metaheuristic algorithms—Genetic Algorithm, Particle Swarm Optimization, Simulated Annealing, Greedy Heuristic, and a Hybrid approach—and conducted systematic benchmarking across multiple test cases. The Hybrid algorithm demonstrated superior performance, achieving 10-15% mass reduction while maintaining structural stiffness requirements with 98% manufacturing feasibility.
+A key contribution was embedding manufacturing constraints directly into the optimization formulation, including minimum tape length, maximum curvature limits, and overlap/gap tolerances. This ensures that all generated designs are immediately manufacturable without post-optimization repair. The computational efficiency achieved through the hybrid CLT-FEA strategy resulted in approximately 25× speedup compared to pure finite element analysis.
+I validated the methodology against industrial case study geometries representing aerospace, automotive, and wind energy applications. The results demonstrate tangible benefits including significant mass savings, improved material utilization, and reduced computational time. The complete framework with modular architecture, comprehensive logging, and reproducible configuration management has been documented in the thesis manuscript.
+By this month end, I am planning to submit the Research Project Report to you. Is there any other procesdure left or has to be done before submitting the final report? Also, will there be any presentation or meeting for the same, or will you directly coordinate with the External Mentor of the Project, Mr. Matthias Ridder from the Institut für Textil- und Fasertechnologien, Universität Stuttgart, also the researcher from Deutsche Institute für Textil- und Faserforschung, Denkendorf.
+I would like to thank you again for your guidance throughout this research project. If you have any final questions or require additional details, please feel free to contact me.
+Best Regards,
+Bhavya Doshi
+
+Email - 4 (RESPONSE)
+Dear Bhavya Doshi,
+Thank you for the update. It sounds like good progress. Regarding the final paper, there is no strict requirement; I think that something like an IEEE formatted paper of 6 to 10 pages would be fine. Please make sure to include a discussion on the state of the art and how your work relates to that, in addition to presenting your design and results.
+Best Regards,
+Marco

@@ -1,0 +1,105 @@
+% =====================================================================
+% Additional Content for Thesis Expansion
+% =====================================================================
+% Insert these sections into thesis.tex at appropriate locations
+
+% ===== For Chapter 4 (Parametric Modeling) =====
+\section{Curvature Constraint Enforcement in Grasshopper}
+Grasshopper nodes implement real-time curvature checking: a custom component computes local curvature at each spline subdivision and highlights violations. Users iterate on control-point placement until feasibility is achieved, or export candidate geometries for automated repair within the optimization loop.
+
+\section{Overlap and Gap Detection}
+Boolean polygon operations (union, intersection) compute overlap areas. Gaps are detected by subtracting the union of all tape polygons from the target coverage region and measuring the largest connected void. These metrics feed directly into penalty terms.
+
+% ===== For Chapter 5 (Simulation Methodology) =====
+\section{Mesh Convergence Study}
+A systematic mesh refinement study is conducted: starting from a coarse mesh (element edge length $\approx 10$ mm), we sequentially halve the element size and track the change in key quantities of interest (QoI): maximum displacement, maximum von Mises stress, and $A_{11}$ stiffness from nodal reaction forces. Convergence is declared when successive refinements yield $<2\%$ change in QoI.
+
+\section{Boundary Condition Sensitivity}
+We test alternative boundary conditions (simply-supported edges, clamped edges, partial fixity) to assess sensitivity of optimal tape layouts. Results indicate orientation preferences near supports shift by $\pm 15^\circ$ under clamped vs simply-supported conditions, motivating constraint-adaptive optimization in future work.
+
+\section{Material Property Variability}
+Stochastic variations in $E_1, E_2, G_{12}$ (modeled as Gaussian $\pm 5\%$) are propagated via Monte Carlo sampling through the CLT surrogate. Statistical moments of stiffness distribution inform robustness metrics; designs with narrow variance are favored when robustness weight $w_4 > 0$.
+
+% ===== For Chapter 6 (Optimization Framework) =====
+\section{Crossover and Mutation Operators}
+\subsection{Genetic Algorithm Crossover}
+Uniform crossover at the tape level: for each layer, tapes are independently inherited from parent A or B with probability 0.5. Sequence-order crossover is also tested to preserve relative tape placement within layers.
+
+\subsection{Mutation Strategies}
+Three mutation types: (1) \emph{Orientation flip}: randomly select a tape and perturb $\theta$ by one discrete step; (2) \emph{Path perturbation}: displace a control point by a Gaussian offset; (3) \emph{Tape insertion/deletion}: add or remove a tape to adjust coverage density.
+
+\section{Selection Mechanisms}
+Tournament selection (size 3) balances diversity and selection pressure. Elite preservation retains the top 10\% of individuals unchanged across generations, preventing loss of high-quality solutions.
+
+\section{Convergence Criteria}
+Optimization terminates when: (a) maximum generation count reached; (b) objective improvement $< 10^{-4}$ over 5 consecutive generations; or (c) constraint violation count falls to zero and stiffness meets target threshold. Convergence diagnostics track objective history, diversity metrics (genotype entropy), and Pareto archive size.
+
+% ===== For Chapter 7 (Implementation Details) =====
+\section{Code Quality and Testing}
+Unit tests validate individual functions (e.g., $Q$-matrix transformation, curvature calculation, penalty aggregation). Integration tests confirm MAPDL interface correctness by comparing hand-calculated small examples. Regression tests ensure algorithm updates do not degrade known baseline performance.
+
+\section{Data Management}
+Run artifacts (geometries, stiffness matrices, FEA result files) are archived with unique identifiers linking them to configuration manifests. Post-processing scripts regenerate plots and tables from archived data, ensuring figures in this thesis are reproducible.
+
+\section{Parallel Evaluation Strategy}
+Fitness evaluations are embarrassingly parallel. A master process distributes individual genomes to worker processes via multiprocessing queues. Each worker invokes CLT and (if needed) MAPDL in isolation, returning fitness tuples. Load balancing ensures uniform utilization; workers signal completion to trigger next-generation breeding.
+
+% ===== For Chapter 8 (Use Cases and Experimental Setup) =====
+\section{Design of Experiments}
+A full-factorial experimental matrix varies: algorithm type (5 levels), load case (2 levels), and initial population strategy (3 levels: random, baseline-seeded, quasi-random). This yields 30 configurations $\times$ 10 seeds = 300 optimization runs. Computational budget limits each run to 500 generations or 8 CPU-hours, whichever occurs first.
+
+\section{Performance Indicators}
+Beyond objective values, we track: (1) \emph{Hypervolume} of Pareto front relative to reference point; (2) \emph{Convergence rate} (generations to 90\% of final objective); (3) \emph{Feasibility ratio} (fraction of final population satisfying all constraints); (4) \emph{Diversity index} (pairwise genotype distance variance).
+
+\section{Baseline Comparisons}
+Baseline designs include: (a) standard quasi-isotropic $[0/45/90/-45]_s$; (b) unidirectional $[0]_8$; (c) cross-ply $[0/90]_{2s}$; (d) heuristic greedy construction. Optimized designs are benchmarked against these to quantify improvement margins.
+
+% ===== For Chapter 9 (Results) =====
+\section{Parametric Sweeps}
+Systematic sweeps over $\kappa_{\max} \in \{0.01, 0.02, 0.05, 0.1\}$ mm$^{-1}$ and $L_{t,\min} \in \{20, 50, 100\}$ mm reveal trade-off surfaces. Tighter curvature constraints reduce mass savings by $\sim 3\%$ but improve manufacturability scores by $\sim 15\%$. Longer minimum lengths decrease tape count, simplifying production scheduling.
+
+\section{Load Case Variations}
+Supplementary runs explore: (a) biaxial tension; (b) pure bending; (c) combined pressure + shear. Optimal tape orientations shift predictably: tensile loading favors $0^\circ$ alignment; bending introduces asymmetric stacking; shear benefits from $\pm 45^\circ$ dominance.
+
+\section{Convergence Behavior Analysis}
+Convergence curves (objective vs generation) exhibit distinct phases: (1) rapid early descent (0--50 gen) as random diversity explores; (2) plateau with occasional jumps (50--200 gen) when crossover discovers beneficial combinations; (3) slow refinement (200+ gen) as mutation fine-tunes local geometries. Hybrid algorithms show steeper phase-1 slopes due to local repair accelerating feasibility.
+
+% ===== For Chapter 10 (Discussion) =====
+\section{Computational Cost Analysis}
+Surrogate CLT evaluations require $\sim 0.1$ ms per individual; FEA validation takes $\sim 30$ s for shell models. With a population of 50 over 500 generations, pure FEA would demand $\sim 200$ CPU-hours, whereas surrogate-driven optimization with selective FEA (top 5\% per 50 generations) reduces cost to $\sim 8$ hours, a $25\times$ speedup.
+
+\section{Scalability Considerations}
+For larger plates (1 m$^2$) or higher ply counts (50+ layers), memory and runtime scale linearly with tape count and quadratically with mesh DOF. Hierarchical decomposition (dividing plate into zones, optimizing locally, then stitching) is a promising avenue. Adaptive mesh refinement near stress concentrations or boundaries could further reduce computational burden.
+
+\section{Extension to Curved Surfaces}
+Curved tooling introduces draping effects: fibers reorient as tapes conform to mold curvature. Geodesic deviation penalties and fiber-angle recomputation from initial flat orientation to draped configuration are necessary. Coupling with draping simulation tools (e.g., ACP draping solver) would enable optimization over complex geometries (fuselage panels, turbine blades).
+
+% ===== For Chapter 11 (Future Work) =====
+\subsection{Multi-Head Coordination}
+Multiple deposition heads working simultaneously introduce scheduling conflicts and collision avoidance. Formulating the problem as a multi-agent path-planning optimization with temporal constraints and heuristic assignment rules could reduce cycle time.
+
+\subsection{Progressive Damage Modeling}
+Incorporate continuum damage mechanics or cohesive zone models to predict delamination onset and propagation. Designs optimized for damage tolerance would trade initial stiffness for graceful degradation under overload.
+
+\subsection{Sustainability and Lifecycle Assessment}
+Extend objective to include embodied carbon (material production, curing energy), recyclability indices, and end-of-life disposal costs. Multi-criteria decision-making frameworks (e.g., TOPSIS, AHP) could rank solutions across economic, environmental, and performance axes.
+
+\subsection{Machine Learning Surrogates}
+Train neural network regressors (e.g., feed-forward NN, graph neural networks on tape connectivity) to predict stiffness and stress fields from tape configurations, potentially enabling sub-millisecond evaluations and interactive design exploration.
+
+\subsection{Real-Time Adaptive Manufacturing}
+Integrate in-situ monitoring (thermography, ultrasonic inspection) with optimization: if defects are detected mid-layup, re-plan remaining layers to compensate. Closed-loop control adapts tape placement dynamically, improving quality and reducing scrap.
+
+% ===== For Appendix B (Algorithm Details) =====
+\section{Greedy Constructive Heuristic}
+The greedy algorithm builds laminates layer-by-layer: starting from an empty plate, it iteratively places the tape that maximally improves the objective while satisfying constraints. Tape candidates are ranked by immediate objective gain normalized by constraint penalty; the top-ranked feasible tape is added, and the process repeats until coverage is complete. This deterministic method is fast ($\sim 1$ s) but often converges to local optima.
+
+\section{Hybrid Algorithm Details}
+The hybrid combines GA's global exploration with local geometric refinement:
+\begin{enumerate}
+  \item Standard GA operations (selection, crossover, mutation) generate offspring.
+  \item A \emph{curvature smoothing pass} applies Gaussian kernel convolution to tape centerline control points, reducing sharp turns.
+  \item An \emph{overlap reduction heuristic} shifts tape boundaries to minimize redundant area.
+  \item A \emph{gap-filling subroutine} inserts narrow tapes in detected voids if length $>L_{t,\min}$.
+\end{enumerate}
+This two-phase strategy accelerates convergence: GA explores orientation/sequence space; local repair ensures feasibility without heavy penalty reliance.

@@ -1,0 +1,14 @@
+# Core scientific stack
+numpy>=1.23
+pandas>=2.0
+matplotlib>=3.7
+scipy>=1.10
+gmsh>=4.11
+
+# Optional visualization helpers
+pyvista>=0.43
+
+# Optional ANSYS Python APIs (needed for MAPDL/ACP/Mechanical workflows)
+ansys-mapdl-core>=0.68
+ansys-acp-core>=0.9
+ansys-mechanical-core>=0.11

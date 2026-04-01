@@ -1,0 +1,6 @@
+numpy>=1.23
+matplotlib>=3.7
+gmsh>=4.11
+# Optional ANSYS APIs used conditionally by Analysis2.py
+ansys-mapdl-core>=0.68
+ansys-acp-core>=0.9

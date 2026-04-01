@@ -1,0 +1,601 @@
+% =====================================================================
+% IEEE-style Article: Development of an Optimization Algorithm for Automated Tape Laying of Composite Laminates
+% =====================================================================
+\documentclass[11pt,conference]{IEEEtran}
+
+% ---------------------------------------------------------------------
+% Essential Packages
+% ---------------------------------------------------------------------
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[english]{babel}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{bm}
+\usepackage{cite}
+\usepackage{listings}
+\lstset{basicstyle=\ttfamily\small,breaklines=true,columns=flexible}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning}
+
+% ---------------------------------------------------------------------
+% Readability tuning (keeps two-column layout)
+% ---------------------------------------------------------------------
+\linespread{1.03}
+\raggedbottom
+\clubpenalty=10000
+\widowpenalty=10000
+\displaywidowpenalty=10000
+
+% Slightly more breathing room around floats
+\setlength{\textfloatsep}{11pt plus 2pt minus 2pt}
+\setlength{\floatsep}{9pt plus 2pt minus 2pt}
+\setlength{\intextsep}{9pt plus 2pt minus 2pt}
+
+% ---------------------------------------------------------------------
+% Hyperref
+% ---------------------------------------------------------------------
+\usepackage{xurl}
+\usepackage{hyperref}
+\hypersetup{colorlinks=true,linkcolor=blue,citecolor=blue,urlcolor=blue,breaklinks=true}
+\urlstyle{same}
+\Urlmuskip=0mu plus 1mu
+
+% ---------------------------------------------------------------------
+% Microtype (improves justification in two-column IEEE layout)
+% ---------------------------------------------------------------------
+% Silence known harmless LaTeX warning seen on newer LaTeX kernels.
+\usepackage{silence}
+\WarningFilter{latex}{Command \showhyphens has changed.}
+
+\makeatletter
+% Suppress microtype's package info during load (keeps the build log clean).
+\let\MT@orig@PackageInfo\PackageInfo
+\def\PackageInfo#1#2{}
+\usepackage{microtype}
+\let\PackageInfo\MT@orig@PackageInfo
+% Silence microtype's informational log messages after load.
+\let\MT@info\@gobble
+\let\MT@info@nl\@gobble
+\makeatother
+
+% ---------------------------------------------------------------------
+% Line-breaking tolerance (helps avoid overfull/underfull hboxes)
+% ---------------------------------------------------------------------
+\setlength{\emergencystretch}{1em}
+
+% ---------------------------------------------------------------------
+% Custom commands
+% ---------------------------------------------------------------------
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\vect}[1]{\bm{#1}}
+\newcommand{\degree}{\ensuremath{^{\circ}}}
+\newcommand{\Objective}{\mathcal{J}}
+\newcommand{\Constraint}{\mathcal{C}}
+
+% ---------------------------------------------------------------------
+% Document Starts
+% ---------------------------------------------------------------------
+\begin{document}
+
+\title{Development of an Optimization Algorithm for Automated Tape Laying of Composite Laminates}
+
+\author{Bhavya Nilesh Doshi\\
+\emph{M.Sc. Information Technology, University of Stuttgart}}
+
+\maketitle
+
+% ---------------------------------------------------------------------
+% Abstract
+% ---------------------------------------------------------------------
+
+\begin{abstract}
+\begin{sloppypar}
+Composite laminates offer high specific stiffness, yet their structural response depends strongly on ply orientation. Selecting manufacturable stacking sequences for Automated Tape Laying (ATL) is a discrete design problem with a large combinatorial search space. This paper presents a screening workflow based on Classical Laminate Theory (CLT) to rank discrete laminates. A tapered (trapezoidal) panel with a balanced, symmetric stacking sequence of eight plies is used as a benchmark, yielding $[B]=\mathbf{0}$ under CLT.
+\par\noindent\textbf{Baseline layup:} {\boldmath$\displaystyle[0/\allowbreak45/\allowbreak{-}45/\allowbreak90/\allowbreak90/\allowbreak{-}45/\allowbreak45/\allowbreak0]$}.
+\par Orthotropic ply properties are taken from an institute material database; because that database is internal, the exact numerical values used in this study are reported explicitly to enable replication.
+
+CLT stiffness evaluation is paired with scripted geometry generation and meshing using Python and Gmsh \cite{gmsh2009}, with optional finite element checks in ANSYS Mechanical APDL (MAPDL) via PyMAPDL \cite{ansys2023mapdl,pymapdl2023}. Baseline CLT properties are reported together with a sensitivity study that perturbs one input at a time to quantify its influence on effective moduli derived from CLT. An exported MAPDL optimization trace is included as a reproducible artifact.
+\end{sloppypar}
+\end{abstract}
+
+\begin{IEEEkeywords}
+Automated Tape Laying, Thermoplastic Composites, Classical Laminate Theory, Trapezoidal Panel, Mesh Generation, MAPDL
+\end{IEEEkeywords}
+
+% =====================================================================
+% Section 1: Introduction
+% =====================================================================
+\section{Introduction}
+
+
+\begin{sloppypar}
+
+Fiber Reinforced Polymer (FRP) composites are widely used in aerospace, automotive, and energy applications due to high stiffness relative to weight and tailorable mechanical properties. ATL manufacturing enables repeatable deposition of unidirectional composite tapes, but laminate selection at early stages is often limited by either (i) expensive high fidelity simulation loops that impede exploration of many stacking sequences or (ii) workflows documented too sparsely to reproduce results reliably (geometry definitions, material provenance, scripts, and run logs)~\cite{manning1995automated,khaled2017processing,lozano2016review,zhao2018review}.
+
+Beyond static load carrying structures, thermoplastic FRPs are also investigated for adaptive and morphing components where controlled shell type shape changes are required. In related studies, surrogate strategies that couple simplified geometric descriptors with regression models have been used to predict deformation trends from a limited set of design and loading parameters, reducing the number of expensive FEA evaluations needed during early stage exploration~\cite{born2025geometrical}. This motivates the present emphasis on rapid laminate screening and the export of intermediate results.
+
+Many methods for variable stiffness and continuous fiber angle optimization assume fiber angle fields that are later discretized for manufacturing. For ATL, that translation step is nontrivial and introduces additional feasibility constraints and process assumptions. Even when the underlying mechanics models are sound, published workflows often omit key details needed for reproduction (geometry definitions, material provenance, and scripts or run logs), which makes subsequent validation and extension difficult.
+
+This work evaluates laminate screening on a trapezoidal panel: (i) stiffness calculations based on CLT for discrete stacking sequences, (ii) scripted geometry generation and meshing, and (iii) optional MAPDL engineering checks. Figures and tables are generated directly from exported numerical outputs to reduce transcription errors.
+
+The objectives are:
+\begin{enumerate}
+	\item Define a trapezoidal panel test case (geometry, laminate, units) suitable for ATL relevant studies.
+	\item Compute stiffness measures based on CLT for baseline laminates and document assumptions and limitations.
+	\item Provide a scripted geometry and meshing procedure (Python/Gmsh), and a small PyMAPDL interface for optional engineering checks.
+	\item Export figures and tables from exported outputs so they can be regenerated from intermediate results.
+	\item Report an exported MAPDL optimization trace as a reproducible numerical artifact.
+\end{enumerate}
+
+The benchmark is a trapezoidal panel geometry with eight plies in a symmetric layup and discrete fiber orientations $\theta \in \{0^{\circ}, \pm45^{\circ}, 90^{\circ}\}$.
+
+The remainder of this document is organized as follows. Section~\ref{sec:methods} presents the materials and methods, including CLT foundations, the screening metric, geometry/meshing, and the automation used to export reproducible run logs. Section~\ref{sec:results} reports results supported by exported outputs. Sections~\ref{sec:discussion} and~\ref{sec:conclusions} summarize interpretation and conclusions.
+
+\textbf{State of the Art and Relation to This Work:}
+Early work on laminate optimization focused on continuous lamination parameters and stacking sequence design for stiffness tailoring (e.g., \cite{ghiasi2009optimum,nikbakt2018review,bruyneel2011sbf}). More recent studies on variable stiffness laminates and curvilinear fiber paths (e.g., \cite{lozano2016review,zhao2018review,blom2009fiber}) report performance improvements, but most formulations still treat fiber angles as continuous fields and address manufacturability only a posteriori. Related work on continuous fiber angle optimization in manufacturing contexts has also been explored for other processes (e.g., \cite{jiang2019continuous}). Industrial ATL process studies (e.g., \cite{manning1995automated,khaled2017processing}) mainly consider path planning and defect mitigation for given layups, rather than embedding ATL constraints directly in the structural optimization.
+
+In parallel to structural optimization work, recent research on thermoplastic fiber reinforced systems for adaptive structures has emphasized model reduction approaches that preserve design relevance while reducing computational cost. In particular, simplified geometric descriptions combined with regression have been used to approximate shell type deformations in actuated thermoplastic hybrid laminates over a calibrated design and pressure range, limiting the need for repeated FEA simulations~\cite{born2025geometrical}. While the actuation mechanism and application domain differ from ATL laminate design, the broader pattern is similar: fast surrogate models (here CLT based stiffness screening) enable broad exploration of a discrete design space, while selective high fidelity simulation is reserved for engineering checks.
+
+The work reported here focuses on laminate level screening: discrete stacking sequences are evaluated using CLT derived stiffness proxies and simple robustness perturbations. Selected candidates can be checked in MAPDL to compare trends against finite element predictions.
+
+\subsection{Problem Definition}\label{sec:problem_definition}
+
+The laminate screening problem is formulated in terms of discrete ply angles on a fixed stack, aligning the design variables with the implemented CLT routines rather than continuous lamination parameter formulations.
+
+\textbf{Design Variables and Screening Metric:} The laminate is described by $N$ plies with a discrete orientation vector $\bm{\theta} = (\theta_1,\dots,\theta_N)$ where each $\theta_k \in \Theta_{\text{allowed}}$. Here, $\Theta_{\text{allowed}}$ denotes the discrete set of allowable ply angles. In this study, $\Theta_{\text{allowed}}=\{0^{\circ},\pm45^{\circ},90^{\circ}\}$.
+
+The objective is a stiffness proxy derived from CLT, evaluated under prescribed in-plane resultants and (optionally) bending moments:
+\begin{equation}
+\Objective = f_{\text{stiffness}}(\bm{\theta})
+\end{equation}
+
+Stiffness is evaluated via metrics predicted by CLT that are analogous to compliance under the defined load cases.
+
+The screening metric is defined as follows. Here, $\mathcal{L}$ is the finite index set of screening load cases $\ell$ used in the study, and $\omega_\ell$ are weights defined by the user (typically chosen such that $\sum_{\ell\in\mathcal{L}}\omega_\ell=1$). For load cases $\ell \in \mathcal{L}$ with in-plane resultants $\{N\}_\ell$ and (optionally) bending moments $\{M\}_\ell$, a normalized proxy analogous to compliance is
+\begin{equation}
+f_{\text{stiffness}} = \sum_{\ell \in \mathcal{L}} \omega_\ell\,\frac{
+\begin{aligned}
+\{N\}_\ell^\top [A]^{-1}\{N\}_\ell \\
++ \{M\}_\ell^\top [D]^{-1}\{M\}_\ell
+\end{aligned}
+}{
+\begin{aligned}
+\{N\}_\ell^\top [A_0]^{-1}\{N\}_\ell \\
++ \{M\}_\ell^\top [D_0]^{-1}\{M\}_\ell
+\end{aligned}
+}
+\end{equation}
+where $[A_0],[D_0]$ are baseline laminate matrices (e.g., the quasi-isotropic reference layup) and $\omega_\ell$ are weights defined by the user.
+
+\textbf{Interpretation and Limitations:} This proxy is a relative ranking metric for the stated load cases; it is not a universal performance measure. The weights $\omega_\ell$ must be justified from a documented design scenario (e.g., requirement priorities or test load proportions).
+
+\textbf{Weight Selection and Ranking Stability:} To keep the screening interpretable, it is important to report (i) the chosen $\omega_\ell$ and its scenario rationale and (ii) how sensitive the resulting laminate ordering is to reasonable weight perturbations. A simple check is a sweep over weight space (e.g., perturbing one $\omega_\ell$ while renormalizing $\sum_\ell \omega_\ell=1$) summarized by rank stability measures (e.g., top-$k$ set overlap or Spearman rank correlation).
+
+The formulation above is appropriate for the symmetric laminates considered here ($B \approx 0$), where membrane and bending contributions can be treated separately. For general asymmetric laminates ($B \ne 0$), coupling requires solving the full ABD system; therefore, the screening metric is not claimed to be general for arbitrary asymmetric layups.
+
+\textbf{Constraint Overview:} Structural feasibility here is enforced implicitly by restricting the laminate to (i) a fixed thickness and ply count, and (ii) a discrete set of allowable ply angles. ATL process constraints are discussed in Section~\ref{sec:methods} as motivation, but are not enforced on explicit tape geometries in the reported results.
+
+\end{sloppypar}
+
+% =====================================================================
+% Section 2: Materials and Methods
+% =====================================================================
+\section{Materials and Methods}\label{sec:methods}
+
+\begin{sloppypar}
+
+This section defines the material inputs, CLT formulation, screening metric, and the reproducible scripting workflow used to generate geometries, run analyses, and export numerical artifacts.
+
+\begin{figure*}[!t]
+\centering
+\begin{tikzpicture}[
+	node distance=7mm and 12mm,
+	box/.style={draw, rounded corners, align=center, inner sep=4pt, minimum height=9mm},
+	arrow/.style={-Latex, thick}
+]
+\node[box] (inputs) {Inputs\\Material properties\\Allowed ply angles $\Theta_{\text{allowed}}$\\Geometry + thickness\\Load cases $\mathcal{L}$ and weights $\omega_\ell$};
+\node[box, right=of inputs] (clt) {CLT evaluation\\Compute $[Q]$, $[\bar{Q}]_k$\\Assemble $[A]$, $[B]$, $[D]$};
+\node[box, right=of clt] (metric) {Screening\\Compute $\Objective=f_{\text{stiffness}}$\\(normalized compliance proxy)};
+\node[box, below=10mm of metric] (rank) {Rank laminates\\Select top candidates};
+\node[box, left=of rank] (mapdl) {Optional MAPDL check\\Solve panel BVP\\Extract displacement/stress};
+\node[box, left=of mapdl] (export) {Export artifacts\\CSV/JSON run logs\\Regenerate plots/tables};
+
+\draw[arrow] (inputs) -- (clt);
+\draw[arrow] (clt) -- (metric);
+\draw[arrow] (metric) -- (rank);
+\draw[arrow] (rank) -- (mapdl);
+\draw[arrow] (mapdl) -- (export);
+\end{tikzpicture}
+\caption{Reproducible screening workflow implemented in this work: CLT provides a computationally inexpensive laminate stiffness evaluation for ranking discrete stacking sequences, while MAPDL is used only as an optional engineering check for selected candidates.}
+\label{fig:workflow}
+\end{figure*}
+
+\subsection{Classical Laminate Theory and Material Data}
+
+\textbf{Classical Laminate Theory:}
+CLT, developed by Jones and formalized by Reddy, enables analytical prediction of laminate stiffness from ply properties and stacking sequence~\cite{jones1999mechanics,reddy2003mechanics}. The theory assumes: (1) perfect bonding between plies, (2) plane stress in each ply, (3) Kirchhoff Love kinematics (plane sections remain plane), and (4) small deformations. Under these assumptions, the ABD stiffness matrix relates midplane strains and curvatures to resultant forces and moments~\cite{jones1999mechanics,reddy2003mechanics}.
+
+\textbf{Modeling Limits and When CLT Is Insufficient:}
+CLT provides laminate constitutive stiffnesses; it does not, by itself, solve the boundary value problem of a finite panel with realistic supports, edge effects, and transverse loads. For thin laminates, transverse shear deformation may be small, but it is not negligible for all spans and load cases; plate or shell theories with shear deformation and finite element models may be required to obtain accurate displacements and stresses. CLT also assumes plane stress within plies; for pressure loaded panels, out of plane stresses can become locally relevant and should be assessed with layered shell or 3D modeling if failure predictions are needed.
+
+The reduced stiffness matrix $[Q]$ for an orthotropic ply in material coordinates captures in-plane elastic response:
+
+\textbf{Reduced Stiffness Matrices:}
+\begin{equation}
+\begin{aligned}
+{}[Q] &= \begin{bmatrix}
+\frac{E_1}{1-\nu_{12}\nu_{21}} & \frac{\nu_{12}E_2}{1-\nu_{12}\nu_{21}} & 0 \\
+\frac{\nu_{21}E_1}{1-\nu_{12}\nu_{21}} & \frac{E_2}{1-\nu_{12}\nu_{21}} & 0 \\
+0 & 0 & G_{12}
+\end{bmatrix}\\
+\nu_{21} &= \nu_{12}\frac{E_2}{E_1}
+\end{aligned}
+\end{equation}
+Here, $[Q]$ is the reduced in-plane stiffness matrix of a single orthotropic ply in its material axes $(1,2)$. The laminate stiffness matrices are obtained by integrating the transformed ply stiffnesses $[\bar{Q}]_k$ through the laminate thickness (with $z$ measured from the laminate midplane). Specifically, $[A]$ is the extensional (membrane) stiffness matrix, $[B]$ is the membrane bending coupling stiffness matrix, and $[D]$ is the bending stiffness matrix. For symmetric laminates, $[B]$ is (ideally) zero.
+
+Laminate stiffnesses:
+\begin{align}
+[A] &= \sum_{k=1}^{N} [\bar{Q}]_k (z_k - z_{k-1}) \\
+[B] &= \tfrac{1}{2} \sum_{k=1}^{N} [\bar{Q}]_k (z_k^2 - z_{k-1}^2) \\
+[D] &= \tfrac{1}{3} \sum_{k=1}^{N} [\bar{Q}]_k (z_k^3 - z_{k-1}^3)
+\end{align}
+
+
+\textbf{ATL Planning Constraints:} ATL systems deposit composite tapes along programmed paths with controlled tension and compaction. Practical process planning introduces constraints such as minimum feasible course length, limits on steering curvature, and tolerances on gaps and overlaps that affect thickness and defect initiation~\cite{manning1995automated,khaled2017processing}. These constraints motivate why an optimizer at the tape level is required, but they are not evaluated in the reported results.
+
+\textbf{Material System:} While the CLT foundations apply to any orthotropic composite, this work concentrates on a thermoplastic unidirectional tape made from carbon fibers in a PA6 matrix (PA6CF UD-Tape). Orthotropic elastic properties for this material are obtained from an XML material databank maintained by the institute. Since the databank is not publicly accessible, Table~\ref{tab:pa6cf_properties} reports the exact values used in this study~\cite{gliesche2003applications}.
+	\begin{table}[t]
+		\centering
+		\caption{Orthotropic elastic properties}
+		\label{tab:pa6cf_properties}
+		\begin{tabular}{lcc}
+				\toprule
+			Property & Value & Unit \\
+			\midrule
+			$E_1$ (fiber direction) & 56{,}900 & MPa \\
+			$E_2 = E_3$ (transverse) & 3{,}960 & MPa \\
+			$G_{12} = G_{13} = G_{23}$ & 1{,}500 & MPa \\
+			$\nu_{12} = \nu_{13} = \nu_{23}$ & 0.30 & -- \\
+			$\rho$ & 1{,}450 & kg/m$^3$ \\
+		\bottomrule
+		\end{tabular}
+	\end{table}
+These values define the reduced stiffness matrix $[Q]$ in the material axes and, through the standard transformation relations, the transformed ply stiffness matrices $[\bar{Q}(\theta)]$ entering the laminate ABD matrices. For comparison and for benchmarking against classical examples in the literature, selected results are also contrasted with traditional aerospace grade carbon/epoxy laminates as reported by Jones, Reddy, Kassapoglou, and Vasiliev~\cite{jones1999mechanics,reddy2003mechanics,kassapoglou2010design,vasiliev2001mechanics}.
+
+\end{sloppypar}
+
+% =====================================================================
+% Section 2.3: Parametric Modeling
+% =====================================================================
+\subsection{Parametric Modeling}
+
+\begin{sloppypar}
+
+Panel geometry and meshes for the numerical examples are generated either interactively in Rhinoceros 3D/Grasshopper~\cite{rhinoceros2023,grasshopper2023} for visualization and manual parameter studies or, for scripted regeneration, via geometry and meshing in Python using Gmsh~\cite{gmsh2009,gmsh2023}.
+
+\textbf{Integration:}
+The geometry is parameterized by a small set of dimensions (panel vertex coordinates and thickness). When Rhino/Grasshopper is used, the same parameterization supports rapid design iteration and visualization of the trapezoidal panel used throughout.
+
+\textbf{Scripted Plate Generators:}
+For the numerical studies, equivalent plate geometries are also created directly in Python using Gmsh~\cite{gmsh2009,gmsh2023}. A small family of scripts constructs the rectangular, trapezoidal, and central cutout plates used in the experiments, applies the same thickness and material definitions, and exports meshes that feed both the CLT post processing and the MAPDL models. This mirrors the interactive Grasshopper definitions while keeping geometry generation fully scripted.
+
+\textbf{Geometry Export:} The scripted export produces deterministic geometry and mesh files along with basic metadata (vertex coordinates, thickness, and material identifiers) to support regeneration. Laminate definitions for CLT evaluation are represented separately as stacking sequence vectors.
+
+\textbf{Mesh Controls:} Element sizing and mesh density are set through explicit parameters in the scripted generators to ensure deterministic regeneration of the mesh used by downstream CLT postprocessing and (optionally) MAPDL analyses.
+
+\end{sloppypar}
+
+% =====================================================================
+% Section 2.4: Simulation Methodology
+% =====================================================================
+\subsection{Simulation Methodology}
+
+\begin{sloppypar}
+
+The analysis strategy combines laminate screening based on CLT with optional MAPDL verification for selected laminates; the reported results in Section~\ref{sec:results} focus on quantities supported by exported inputs and calculations.
+	
+\textbf{CLT as a Mechanics Based Surrogate Model:} In the optimization literature, surrogate models are commonly understood as approximations, often machine learning models or regression models trained on expensive simulation data, to enable rapid function evaluations during iterative search~\cite{nikbakt2018review}. In this work, Classical Laminate Theory serves a similar role but is based on mechanics rather than learned from data: CLT provides closed form stiffness predictions at low computational cost by integrating transformed ply stiffness matrices over laminate thickness~\cite{jones1999mechanics,reddy2003mechanics}. For symmetric laminates ($B \approx 0$), the method captures in-plane and bending stiffness trends under the stated assumptions. Limitations include linear elastic behavior, no geometric nonlinearity, and homogenized material response at the laminate level~\cite{izzi2020strength}.
+
+The key advantage of a mechanics based surrogate is that no training data are required: the CLT equations themselves encode the constitutive mechanics of laminated plates~\cite{jones1999mechanics,reddy2003mechanics,kassapoglou2010design}. This makes the approach immediately applicable to new material systems (given ply elastic constants) without retraining, and the computed stiffness matrices ($[A]$, $[B]$, $[D]$) are interpretable in terms of engineering quantities (effective moduli, Poisson ratios, coupling terms).
+
+Similar hybrid low and high fidelity modeling patterns appear in related thermoplastic composite applications where deformation control is central, supporting manufacturability constrained ATL design workflows~\cite{born2025geometrical,khaled2017processing}.
+
+\textbf{Relationship Between CLT Screening and FEA Validation:}
+CLT computes laminate level constitutive properties ($[A]$, $[B]$, $[D]$ matrices and derived effective moduli) that characterize the material response of an infinite plate under uniform membrane and bending loads. Finite element analysis (e.g., via MAPDL) solves the boundary value problem for a specific geometry, mesh, and loading configuration, producing displacement and stress fields that account for edge effects, supports, and load distribution~\cite{reddy2003mechanics,ansys2023mapdl}.
+
+When comparing CLT and FEA predictions, it is important to distinguish what each method provides:
+\begin{itemize}
+	\item \textbf{CLT:} Effective moduli ($E_x$, $E_y$, $G_{xy}$, $\nu_{xy}$) and stiffness matrices; these are material/laminate properties, not structural responses.
+	\item \textbf{FEA:} Displacements, stresses, and strains at specific locations in a panel with defined geometry, boundary conditions, and loads; these are structural responses.
+\end{itemize}
+A meaningful comparison requires either (i) computing effective moduli from FEA results on a representative volume element or coupon model, or (ii) comparing CLT predicted plate deflections (using analytical plate solutions with CLT stiffnesses) against FEA predicted deflections for the same geometry and boundary conditions~\cite{reddy2003mechanics,hyer1998stress}.
+
+	\textbf{Verification Summary:}
+The CLT implementation was checked against selected textbook examples~\cite{jones1999mechanics,reddy2003mechanics} to confirm correct computation of $[Q]$, $[\bar{Q}(\theta)]$, and $[A]$, $[B]$, $[D]$ matrices. MAPDL based meshing and solution workflows were also established (as evidenced by the convergence history in Figure~\ref{fig:mapdl_convergence_history}).
+
+	\textbf{MAPDL Integration:}
+ANSYS Mechanical APDL (MAPDL) can be used to reevaluate a selected subset of screened laminates on the same panel geometry and loading cases~\cite{ansys2023mapdl,pymapdl2023}. The PyMAPDL interface enables scripted model generation, solution, and postprocessing, which supports reproducible engineering checks. These checks provide verification of deformation and stress trends and help identify where CLT screening deviates from finite element predictions due to boundary conditions, through thickness effects, and modeling assumptions. Figure~\ref{fig:mapdl_convergence_history} shows an example Mechanical APDL convergence history plot for the current panel model.
+
+\begin{figure}[!t]
+	\centering
+	\IfFileExists{Charts/fig_iteration_vs_convergence.png}{%
+		\includegraphics[width=\columnwidth]{Charts/fig_iteration_vs_convergence.png}%
+	}{%
+		\fbox{\parbox{\columnwidth}{\centering Missing figure: Charts/fig\_iteration\_vs\_convergence.png}}%
+	}
+	\caption{Mechanical APDL solution convergence history for the current panel model (time $t=1$): absolute convergence norm versus cumulative iteration number (0--20), showing $F_{\text{CRIT}}$, $F_{L2}$, $U_{\text{CRIT}}$, $U_{\text{INF}}$, $M_{\text{CRIT}}$, and $M_{L2}$.}
+	\label{fig:mapdl_convergence_history}
+\end{figure}
+
+	\textbf{Verification and Validation:}
+Simulation correctness was checked through a small set of tests. Reduced stiffness matrices were checked against textbook examples~\cite{jones1999mechanics,reddy2003mechanics}, and baseline laminates were evaluated consistently across the CLT routines and the geometry and mesh definitions used for downstream analysis.
+
+	\textbf{CLT--Mesh Relationship:} CLT computations operate on laminate definitions (ply properties, thicknesses, and angles) and produce laminate level constitutive quantities (e.g., $[A],[B],[D]$) that are independent of a particular finite element mesh. Meshes generated via Gmsh are used for optional finite element checks; no elementwise mesh mapping is required to reproduce the CLT tables and screening metrics reported here.
+
+\end{sloppypar}
+
+% =====================================================================
+% Section 2.5: Laminate Screening Procedure
+% =====================================================================
+\subsection{Laminate Screening Procedure}
+
+\begin{sloppypar}
+
+Candidate stacking sequences are generated and evaluated using screening metrics derived from CLT as described below.
+
+\textbf{Candidate Generation:}
+Candidate laminates are defined by discrete ply angle vectors $\bm{\theta}$ (Section~\ref{sec:problem_definition}). In the current implementation, candidates are generated from (i) a small set of baseline stacking sequences (e.g., quasi-isotropic, cross-ply, angle-ply), and (ii) user defined or randomly sampled discrete layups to explore the design space.
+
+\textbf{Evaluation and Ranking:}
+For each candidate, CLT is used to compute laminate stiffness matrices and derived screening metrics (Section~\ref{sec:problem_definition}). Candidates are ranked by the chosen stiffness proxy (and, when enabled, a robustness aggregation under parameter perturbations). The top ranked laminates can optionally be exported for MAPDL checking.
+
+
+
+\end{sloppypar}
+
+% =====================================================================
+% Section 2.6: Implementation Details
+% =====================================================================
+\subsection{Implementation Details}
+
+\begin{sloppypar}
+
+All reported plots and tables are generated from exported intermediate results produced by scripted analyses, avoiding manual editing of individual figures and improving traceability.
+
+\textbf{Output Generation:}
+The scripts produce (i) laminate stiffness quantities and screening metrics derived from CLT, (ii) geometry and mesh descriptions for the trapezoidal panel case, and (iii) optional solver based engineering checks in MAPDL~\cite{ansys2023mapdl}. Rhino/Grasshopper and Gmsh are used as supporting tools where applicable for CAD and meshing~\cite{rhinoceros2023,grasshopper2023,gmsh2023}.
+
+\textbf{Traceability and Regeneration:}
+Intermediate results are exported in standard formats (e.g., CSV/JSON where applicable) and used as direct inputs to regenerate figures and summary tables. This keeps the document consistent with computed outputs and reduces transcription errors.
+
+
+
+
+\end{sloppypar}
+
+% =====================================================================
+% Section 2.7: Use Cases and Experimental Setup
+% =====================================================================
+\subsection{Use Cases and Experimental Setup}\label{sec:use_cases}
+
+\begin{sloppypar}
+
+The evaluation setup for laminate screening results based on CLT and reported in Section~\ref{sec:results} is defined here. Test cases include flat plate geometries under typical loading conditions. Examples from aerospace (thermoplastic Automated Fiber Placement (AFP) and ATL process development for large fuselage/skin structures), automotive (AFP adoption and path planning in automotive markets), and wind energy (stacking sequence and structural optimization for wind turbine blades) motivate why laminate screening is practically valuable even before tape level optimization is implemented~\cite{khaled2017processing,brandt2023thermocouple,rousseau2019afp_review,nikbakt2018review}. In parallel, methods to derive manufacturable tape courses from optimized laminate designs highlight the need to connect structural design outputs to automated layup constraints~\cite{voelkl2019manufacturable}.
+
+\textbf{Geometry and Materials:}
+The primary test case is a laminate on a trapezoidal (tapered) panel used as a benchmark geometry for scripted generation, meshing, and stacking sequence comparison. A trapezoid is intentionally nonrectangular: it breaks symmetry while remaining simple enough to define unambiguously.
+
+The panel geometry is defined by four vertices in the $xy$-plane (units in mm): $P_1 = (0,0)$, $P_2 = (660,350)$, $P_3 = (660,982)$, and $P_4 = (0,1332)$. The resulting quadrilateral has area $A = 6.4812\times 10^5$ mm$^2$ (shoelace formula) and a constant separation of 660 mm between the lines $x=0$ and $x=660$.
+
+The laminate consists of eight plies with equal thickness $t_{\text{ply}} = 0.125$ mm, yielding a total thickness of 1.0 mm. The baseline stacking sequence is the quasi-isotropic, balanced layup
+\begin{equation}
+	[0/45/{-}45/90/90/{-}45/45/0],
+\end{equation}
+which is symmetric about the midplane and provides nearly isotropic in-plane stiffness ($E_x \approx E_y$) while maintaining good shear response and damage tolerance. Ply-level properties are taken from Table~\ref{tab:pa6cf_properties}. Alternative laminates, such as fully unidirectional, cross-ply dominant, and angle-ply configurations, are also analyzed for comparison using the same CLT framework.
+
+Figure~\ref{fig:trapezium_geometry} shows the trapezoidal panel model together with an example ANSYS Workbench postprocessing plot (Total Deformation magnitude). The same geometry is used in the plate generator based on Gmsh and in Rhino/Grasshopper for visualization, ensuring consistent geometry across analyses.
+
+\begin{figure*}[!t]
+	\centering
+	\IfFileExists{Charts/fig_trapezium_geometry.png}{%
+		\includegraphics[width=0.98\textwidth]{Charts/fig_trapezium_geometry.png}%
+	}{%
+		\fbox{\parbox{0.98\textwidth}{\centering Missing figure: Charts/fig\_trapezium\_geometry.png\\(run the figure generation script in thesis/scripts)}}%
+	}
+	\caption{Trapezoidal panel benchmark and example ANSYS Workbench Total Deformation contour (color scale: 0 to 122.8 mm, as reported by the solver for the shown setup)}
+	\label{fig:trapezium_geometry}
+\end{figure*}
+
+\textbf{Loading and Boundary Conditions:}
+Three typical loading scenarios are considered for the trapezoidal panel:
+\begin{itemize}
+	\item \emph{In-plane tension (screening):} A simple edge restraint is used to compare in-plane stiffness measures derived from $[A]$ and to compute trends in effective moduli $E_x$ and $E_y$ across stacking sequences.
+	\item \emph{Out of plane pressure (optional FE check):} A uniform transverse pressure $p$ is common in many applications, but accurate panel response depends strongly on boundary conditions and plate or shell theory assumptions. Here, pressure loading is treated as an optional finite element validation case; CLT is used to provide relative bending stiffness indicators through $[D]$, not as a substitute for a full plate solution.
+	\item \emph{In-plane shear (screening):} A shear type loading is used to compare $G_{xy}$ trends and the shear relevant components of $[A]$.
+\end{itemize}
+For comparability across laminates, the boundary conditions should be interpreted as a benchmark setup for ranking laminates, not as a calibrated model of a specific ATL fixture or assembly interface.
+
+\textbf{Evaluation Matrix and Metrics:}
+The reported evaluation focuses on baseline and selected discrete stacking sequences evaluated using metrics derived from CLT (stiffness proxy and a sensitivity study of that proxy). Where MAPDL checks are run, they are used to corroborate trends for a small subset of laminates rather than to support algorithm benchmarking.
+
+Table~\ref{tab:baseline_laminates} summarizes key in-plane properties derived from CLT for four reference stacking sequences, highlighting the balanced behavior of the quasi-isotropic baseline.
+
+\begin{table}[!t]
+	\centering
+	\scriptsize
+	\caption{In-plane properties derived from CLT for selected laminates (normalized thickness $h=1$ mm)}
+	\label{tab:baseline_laminates}
+	\begingroup
+	\setlength{\tabcolsep}{2.5pt}
+	\renewcommand{\arraystretch}{1.0}
+	\begin{tabularx}{\columnwidth}{@{}>{\raggedright\arraybackslash}Xcccc@{}}
+			\toprule
+		Stacking & $E_x$ & $E_y$ & $G_{xy}$ & Compliance \\
+		sequence & (GPa) & (GPa) & (GPa) & (arb. units) \\
+		\midrule
+		$[0/\allowbreak0/\allowbreak0/\allowbreak0/\allowbreak0/\allowbreak0/\allowbreak0/\allowbreak0]$ & 42.1 & 3.96 & 1.50 & 0.0950 \\
+		$[0/\allowbreak45/\allowbreak{-}45/\allowbreak90/\allowbreak90/\allowbreak{-}45/\allowbreak45/\allowbreak0]$ & 30.9 & 30.9 & 5.62 & 0.0645 \\
+		$[0/\allowbreak0/\allowbreak45/\allowbreak{-}45/\allowbreak{-}45/\allowbreak45/\allowbreak0/\allowbreak0]$ & 38.2 & 21.8 & 5.62 & 0.0554 \\
+		$[45/\allowbreak{-}45/\allowbreak45/\allowbreak{-}45/\allowbreak45/\allowbreak{-}45/\allowbreak45/\allowbreak{-}45]$ & 11.2 & 11.2 & 7.29 & 0.1800 \\
+		\bottomrule
+	\end{tabularx}
+	\endgroup
+\end{table}
+
+	\noindent\textbf{Interpretation of Table~\ref{tab:baseline_laminates}:} The four stacking sequences represent distinct stiffness tradeoffs captured by CLT through the extensional stiffness matrix $[A]$ and derived effective in-plane moduli. The all-$0^{\circ}$ laminate concentrates fibers along the $x$ direction and therefore yields the highest $E_x$ (42.1~GPa), but retains the low transverse modulus of the ply ($E_y=3.96$~GPa) and the low in-plane shear modulus ($G_{xy}=1.50$~GPa). The quasi-isotropic, balanced and symmetric reference $[0/45/{-}45/90/90/{-}45/45/0]$ distributes stiffness more evenly, producing $E_x\approx E_y$ (30.9~GPa) with substantially improved shear response ($G_{xy}=5.62$~GPa). The mixed layup $[0/0/45/{-}45/{-}45/45/0/0]$ is more $0^{\circ}$ dominated than the quasi-isotropic case and therefore shows higher $E_x$ (38.2~GPa) while remaining less stiff transversely ($E_y=21.8$~GPa); its $G_{xy}$ matches the quasi-isotropic value here because both laminates include $\pm45^{\circ}$ plies, which drive in-plane shear stiffness in CLT. Finally, the pure angle ply laminate $[45/{-}45/\dots]$ emphasizes $\pm45^{\circ}$ plies, which increases $G_{xy}$ to 7.29~GPa but reduces $E_x$ and $E_y$ to 11.2~GPa.
+
+	\noindent The reported compliance column is the screening proxy defined in Section~\ref{sec:problem_definition} for the stated in-plane screening scenario; it is therefore dependent on the load case and weights. Within this definition, lower compliance indicates a stiffer in-plane response for the chosen screening load cases, which is why the mixed $0/\pm45^{\circ}$ laminate has the smallest reported compliance (0.0554) among these four, while the angle ply laminate has the largest (0.1800).
+
+	\textbf{Industrial Context (Illustrative Use Cases):}
+To motivate transferability beyond the baseline plate, three application contexts are considered. (i) \emph{Aerospace:} thermoplastic AFP and ATL are used to manufacture large primary or semi structural components where short cycle times and consistent quality motivate automated layup and process optimization~\cite{khaled2017processing,brandt2023thermocouple}. (ii) \emph{Automotive:} AFP design and manufacturing are explicitly positioned as relevant for automotive markets, and the choice of a layup strategy is discussed as a key step toward defect minimization~\cite{rousseau2019afp_review}. (iii) \emph{Wind energy:} laminate and stacking sequence optimization problems are reported for wind turbine blades, illustrating the practical value of fast screening methods in a large discrete design space~\cite{nikbakt2018review}. Separately, bridging optimized laminate outputs and manufacturable tape courses is an established research direction for automated layup workflows~\cite{voelkl2019manufacturable}.
+
+\end{sloppypar}
+
+% =====================================================================
+% Section 3: Results
+% =====================================================================
+\section{Results}\label{sec:results}
+
+This section reports baseline CLT properties, a scenario specific sensitivity analysis of the screening metric, and a MAPDL optimization trace exported as a reproducible artifact.
+
+\textbf{MAPDL Optimization Trace (Exported Artifact):}
+The repository contains an exported Nelder--Mead run log for a MAPDL driven optimization trace (seed 42, $G_{\max}=200$) with 201 evaluations. Across this trace, the best objective improved from 0.303680 (initial) to 0.177596 (best at evaluation 35). The corresponding reported $z$-displacement reduced from 0.172348 to 0.165575 and the reported von Mises stress reduced from 96.90~MPa to 78.96~MPa; 2 evaluations are marked infeasible in the exported CSV.
+
+\begin{figure}[!t]
+\centering
+\IfFileExists{Charts/fig_optimization_best_objective.png}{%
+\includegraphics[width=\columnwidth]{Charts/fig_optimization_best_objective.png}%
+}{%
+\fbox{\parbox{\columnwidth}{\centering Missing figure: Charts/fig\_optimization\_best\_objective.png}}%
+}
+\caption{Best objective achieved so far over evaluations for the exported MAPDL optimization trace (Nelder--Mead, seed 42). The curve plateaus after the best value is found (evaluation 35 in this trace), even though subsequent evaluations are still performed.}
+\label{fig:mapdl_opt_trace}
+\end{figure}
+
+
+
+			\textbf{Parametric Sensitivity (Scenario specific):}
+To understand which inputs most influence the screening metric, CLT evaluations were repeated under controlled perturbations of one parameter at a time. These perturbations do not establish probabilistic robustness; they provide local sensitivities indicating which measurements and assumptions most affect the metric.
+
+\begin{table}[!t]
+\centering
+\caption{Scenario specific sensitivity of the screening metric $f_{\text{stiffness}}$ (unit in-plane resultant $N_x=1$, normalized to the baseline laminate) to $\pm10\%$ variations in selected inputs}
+	\label{tab:sensitivity}
+	\scriptsize
+	\begingroup
+	\setlength{\tabcolsep}{3pt}
+	\renewcommand{\arraystretch}{1.05}
+	\begin{tabularx}{\columnwidth}{@{}>{\raggedright\arraybackslash}Xccc>{\raggedleft\arraybackslash}X@{}}
+			\toprule
+		Parameter & Base & $-10\%$ & $+10\%$ & Change \\
+		\midrule
+		$E_1$ (fiber modulus, GPa) & 56.9 & 51.2 & 62.6 & $+9.68\%/\,{-}8.11\%$ \\
+		$E_2$ (transverse modulus, GPa) & 3.96 & 3.56 & 4.36 & $+0.56\%/\,{-}0.56\%$ \\
+		$G_{12}$ (shear modulus, GPa) & 1.50 & 1.35 & 1.65 & $+0.62\%/\,{-}0.61\%$ \\
+		Ply thickness (mm) & 0.125 & 0.1125 & 0.1375 & $+11.11\%/\,{-}9.09\%$ \\
+		\bottomrule
+	\end{tabularx}
+	\endgroup
+\end{table}
+
+These results indicate that the screening metric is most sensitive to the fiber direction modulus $E_1$ and thickness assumptions, while variations in the transverse modulus $E_2$ and shear modulus $G_{12}$ have comparatively smaller influence for the chosen loading scenario. For thermoplastic tapes, realistic scatter depends strongly on processing conditions, temperature, and strain rate; the present one parameter at a time variations should therefore be interpreted as a local sensitivity check, not calibrated uncertainty quantification.
+
+% =====================================================================
+% Section 4: Discussion
+% =====================================================================
+\section{Discussion}\label{sec:discussion}
+
+The discussion interprets the reported results and clarifies the interpretation of screening based on CLT in relation to panel level analysis.
+
+\begin{sloppypar}
+
+	\textbf{Context:} Continuous laminate and stacking formulations and manufacturing constraints are discussed in~\cite{ghiasi2009optimum,nikbakt2018review,lozano2016review,zhao2018review,khaled2017processing}.
+
+	\textbf{Rationale for CLT as Prescreening Surrogate:}
+Classical Laminate Theory serves as a surrogate grounded in physics for rapid laminate evaluation. Unlike surrogates trained on FEA or experimental results~\cite{nikbakt2018review}, CLT is analytically derived from ply constitutive relations and therefore generalizes to any orthotropic material system without retraining~\cite{jones1999mechanics,reddy2003mechanics}. The primary advantage is computational: a single CLT evaluation (computing $[A]$, $[B]$, $[D]$ matrices and derived moduli) requires only matrix operations, whereas a comparable FEA analysis involves mesh generation, assembly, factorization, and postprocessing.
+
+This speed advantage makes CLT suitable for prescreening large numbers of candidate stacking sequences before committing to expensive FEA validation. The tradeoff is that CLT captures laminate level constitutive behavior and does not directly include geometry specific effects such as edge conditions and load introduction.
+
+
+\subsection{Limitations}
+
+The following limitations apply to the results as reported; they are stated explicitly to avoid overinterpretation.
+
+\textbf{CLT assumptions and missing physics:} CLT assumes linear elastic ply behavior, perfect bonding, plane stress in each ply, Kirchhoff--Love kinematics, and small deformations~\cite{jones1999mechanics,reddy2003mechanics}. Consequently, effective moduli and ABD matrices derived from CLT do not capture (i) boundary condition and geometry specific structural response, (ii) local stress concentrations and edge effects, (iii) transverse shear deformation (outside the thin plate regime), or (iv) through thickness stress states relevant to interlaminar mechanisms~\cite{reddy2003mechanics,hyer1998stress}.
+
+\textbf{Screening metric is scenario dependent:} The proxy used for ranking depends on the chosen load cases and the weights $\omega_\ell$ (Section~\ref{sec:problem_definition}).
+
+\textbf{Validation approach:} CLT results are used as prescreening indicators, with MAPDL used as an optional spot check for selected laminates.
+
+\textbf{Material data provenance:} Ply properties are sourced from a nonpublic institute databank; Table~\ref{tab:pa6cf_properties} reports the analysis inputs used.
+
+\textbf{ATL manufacturability:} ATL process constraints (e.g., steering curvature, minimum course length, and gap/overlap tolerance) motivate the overall problem setting~\cite{manning1995automated,khaled2017processing}.
+
+
+
+\end{sloppypar}
+
+% =====================================================================
+% Section 5: Conclusions and Future Work
+% =====================================================================
+\section{Conclusions and Future Work}\label{sec:conclusions}
+
+\begin{sloppypar}
+
+This study develops a reproducible laminate screening workflow for a trapezoidal (tapered) panel, focused on rapid evaluation of discrete ATL relevant stacking sequences. The core idea is to define benchmark load cases and compute scenario specific stiffness proxies from Classical Laminate Theory (CLT) ($[A]$, $[B]$, $[D]$ and derived moduli), enabling fast ranking of candidate layups before running higher fidelity checks.
+
+In practice, the CLT based prescreening step makes it feasible to evaluate many candidate stacking sequences using consistent load cases and a clearly defined ranking proxy. The exported MAPDL optimization trace included with this work demonstrates how a limited number of higher fidelity evaluations can then be used as an engineering check: the best objective improves from 0.303680 to 0.177596 with corresponding reductions in $z$ displacement and von Mises stress as reported in Section~\ref{sec:results}.
+
+The quasi-isotropic baseline layup $[0/\allowbreak45/\allowbreak{-}45/\allowbreak90/\allowbreak90/\allowbreak{-}45/\allowbreak45/\allowbreak0]$ is a useful benchmark because it is balanced and symmetric ($[B]\approx 0$) and provides comparatively uniform stiffness. It also serves as the baseline laminate ($[A_0]$, $[D_0]$) for normalization in the screening metric defined in Section~\ref{sec:problem_definition}. In this formulation, improved performance means a lower normalized proxy for the chosen load cases, rather than maximizing any single entry of $[A]$ or $[D]$.
+
+	\textbf{Key Contributions:}
+\begin{enumerate}
+	\item \textit{Load Case Defined CLT Screening:} A discrete stacking sequence evaluation setup with explicitly defined benchmark load cases and scenario specific stiffness metrics derived from CLT.
+	\item \textit{Scripted Geometry/Meshing:} Scripted generation of the panel geometry and analysis meshes using Gmsh, reducing ambiguity in geometry definition.
+	\item \textit{Reproducible Artifacts:} An export process that regenerates figures and tables from exported numerical results (including run logs), improving traceability from computations to reported results.
+	\item \textit{Extensibility:} Optional MAPDL and PyMAPDL automation scripts included as engineering tooling to support future higher fidelity checks and process extensions.
+\end{enumerate}
+
+\textbf{Positioning Relative to Prior Work:}
+Compared to earlier sources that primarily emphasize continuous parameterizations, variable stiffness fields, or post hoc manufacturability treatment~\cite{ghiasi2009optimum,nikbakt2018review,lozano2016review,zhao2018review}, the emphasis here is on an end to end, discrete laminate screening workflow with explicit load cases, deterministic geometry/meshing, and exported artifacts that regenerate the reported tables and figures. This makes the screening results easier to reproduce and extend in manufacturing constrained settings where discrete layups are often the first design decision.
+
+	\textbf{Practical Impact:}
+Manufacturing constrained laminate and tape laying optimization is practically relevant across aerospace, automotive, and wind energy composite structures~\cite{khaled2017processing,manning1995automated,lozano2016review,zhao2018review}.
+
+	\textbf{Future Directions and Impact:}
+Further work should extend the method toward tape level design variables and quantitatively defined manufacturability metrics, enabling clearer statements about ATL feasibility and meaningful algorithm benchmarking. Additional improvements include:
+\begin{itemize}
+	\item \textit{CLT--FEA Correlation Study:} A systematic comparison of effective moduli predicted by CLT against quantities derived from FEA for the baseline laminates (Table~\ref{tab:baseline_laminates}) would quantify the accuracy of prescreening based on CLT and establish confidence bounds for the ranking approach. This comparison should include at least two boundary condition families and report rank correlation metrics~\cite{reddy2003mechanics}.
+	\item \textit{Failure Modeling:} Richer composite failure criteria (e.g., Tsai--Wu, Puck, or LaRC) require experimentally calibrated allowables for the specific PA6CF UD-Tape system; acquiring such data would enable strength based screening in addition to stiffness based ranking.
+	\item \textit{Tape Level Optimization:} Implementing explicit tape course geometry generation and manufacturability constraints specific to ATL (curvature, overlap/gap, coverage) to move from laminate level to tape level optimization~\cite{khaled2017processing,lozano2016review}.
+\end{itemize}
+
+	\textbf{Closing Perspective:} 
+Laminate screening based on CLT provides an efficient basis for comparing and exploring discrete stacking sequences, especially when paired with scripted geometry and meshing and a traceable export of numerical artifacts.
+
+\end{sloppypar}
+
+% ---------------------------------------------------------------------
+% Acknowledgment
+% ---------------------------------------------------------------------
+\section*{Acknowledgment}
+I would like to express my sincere gratitude to Prof. Dr. Marco Aiello, Head of Department at the Institute for Architecture of Application Systems and Service Computing, for his guidance and internal supervision of this research project. I also gratefully acknowledge Mr. Matthias Ridder from the Institute for Textile and Fiber Technologies at the University of Stuttgart, as well as the German Institutes of Textile and Fiber Research, Denkendorf, for providing external supervision, domain specific expertise, and continuous support throughout the course of this work.
+% ---------------------------------------------------------------------
+% References (BibTeX)
+% ---------------------------------------------------------------------
+\begingroup
+\sloppy
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+\endgroup
+
+% ---------------------------------------------------------------------
+% END
+% ---------------------------------------------------------------------
+\end{document}

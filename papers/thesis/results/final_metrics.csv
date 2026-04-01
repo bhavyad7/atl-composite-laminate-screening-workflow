@@ -1,0 +1,2 @@
+algorithm,seed,best_objective,stiffness_loss_pct,max_curvature_mm_inv,min_tape_length_mm,overlap_frac,gap_frac,coverage_frac,wall_time_s
+Nelder-Mead,42,0.17759627080522478,,,,,,,

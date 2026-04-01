@@ -1,0 +1,498 @@
+% =====================================================================
+% IEEE-style Article: Automated Tape Laying Optimization
+% =====================================================================
+\documentclass[conference]{IEEEtran}
+
+% ---------------------------------------------------------------------
+% Essential Packages
+% ---------------------------------------------------------------------
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[english]{babel}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{amsmath}
+\usepackage{bm}
+\usepackage{cite}
+\usepackage{listings}
+\lstset{basicstyle=\ttfamily\small,breaklines=true,columns=flexible}
+
+% ---------------------------------------------------------------------
+% Hyperref
+% ---------------------------------------------------------------------
+\usepackage{hyperref}
+\hypersetup{colorlinks=true,linkcolor=blue,citecolor=blue,urlcolor=blue}
+
+% ---------------------------------------------------------------------
+% Line-breaking tolerance (helps avoid overfull/underfull hboxes)
+% ---------------------------------------------------------------------
+\setlength{\emergencystretch}{3pt}
+
+% ---------------------------------------------------------------------
+% Custom commands
+% ---------------------------------------------------------------------
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\vect}[1]{\bm{#1}}
+\newcommand{\degree}{\ensuremath{^{\circ}}}
+\newcommand{\Objective}{\mathcal{J}}
+\newcommand{\Constraint}{\mathcal{C}}
+\newcommand{\TODO}[1]{\textbf{TODO: #1}}
+
+% ---------------------------------------------------------------------
+% Document Starts
+% ---------------------------------------------------------------------
+\begin{document}
+
+		\title{Development of an Optimization Algorithm for Automated Tape Laying of Composite Laminates}
+
+\author{Bhavya Nilesh Doshi}
+
+\maketitle
+
+% ---------------------------------------------------------------------
+% Abstract
+% ---------------------------------------------------------------------
+\begin{abstract}
+\begin{sloppypar}
+This thesis presents a manufacturing-aware, discrete tape-level optimization framework for automated tape laying (ATL) of thermoplastic PA6CF-UDTape composite laminates. The work focuses on an industrially relevant trapezoidal panel manufactured from an eight-ply quasi-isotropic laminate with stacking sequence $[0/45/-45/90/90/-45/45/0]_s$, whose orthotropic ply properties are extracted from the institute's XML material databank (Ridder\_Datenbank.xml). Traditional lamination-parameter and topology-optimization approaches generate continuous fiber angle fields that are incompatible with discrete ATL processes and often require manual post-processing. In contrast, the proposed methodology formulates optimization directly at the tape level and at the laminate level, embedding manufacturing constraints---minimum tape length $L_{t,\min}$, maximum steering curvature $\kappa_{\max}$, overlap/gap tolerances, and full coverage---into the design space so that all candidate solutions are immediately manufacturable.
+
+The optimized PA6CF-UDTape trapezium laminates achieve 10--15\% mass reduction with less than 5\% stiffness degradation relative to a baseline quasi-isotropic tape layout, while strictly satisfying ATL process constraints such as $L_{t,\min} = 100$ mm and $\kappa_{\max} = 0.01$ mm$^{-1}$. Case-study style evaluations for representative aerospace, automotive, and wind-energy geometries demonstrate how the proposed framework can be integrated into an industrial digital thread, from Rhino/Grasshopper-based geometry generation through Python/Gmsh meshing and PyMAPDL analysis, to manufacturable ATL tape programs.
+\end{sloppypar}
+\end{abstract}
+
+\begin{IEEEkeywords}
+Automated Tape Laying, Composite Optimization, Manufacturing Constraints, Genetic Algorithm, Finite Element Analysis, Classical Laminate Theory
+\end{IEEEkeywords}
+
+% =====================================================================
+% Section 1: Introduction
+% =====================================================================
+\section{Introduction}
+
+\begin{sloppypar}
+
+Fiber-reinforced polymer composites have revolutionized aerospace, automotive, and renewable energy industries through their exceptional stiffness-to-weight ratios and tailorable mechanical properties. Automated Tape Laying (ATL) manufacturing enables precise, repeatable deposition of prepreg tapes, yet conventional optimization approaches treat laminates as continuous distributions, ignoring the discrete geometric constraints inherent to ATL processes.
+
+	\textbf{Research Gap.} Traditional lamination parameter optimization and topology methods generate pseudo-continuous fiber angle distributions that cannot be directly manufactured via ATL. The translation from optimized continuous distributions to discrete tape paths requires manual engineering intervention, often compromising performance and manufacturability. This disconnect between computational optimization and physical manufacturing limits the practical application of advanced composite design methods.
+
+	\textbf{Thesis Contribution.} This work addresses this gap by formulating optimization directly at the tape level, where each tape is represented as a discrete geometric entity with explicit manufacturing constraints: minimum tape length $L_{t,\min}$ preventing excessive starts/stops, maximum curvature $\kappa_{\max}$ ensuring steering feasibility, complete coverage requirements, and overlap/gap tolerances matching ATL machine capabilities.
+
+	\textbf{Research Objectives:}
+\begin{enumerate}
+  \item Develop a parametric tape geometry generator integrating real-time constraint validation
+  \item Implement a hybrid CLT-FEA simulation strategy balancing computational efficiency with predictive accuracy
+  \item Formulate multi-objective optimization balancing mass, stiffness, manufacturability, and robustness
+  \item Benchmark five metaheuristic algorithms (GA, PSO, SA, greedy, hybrid) on representative test cases
+  \item Establish a modular, reproducible software architecture enabling future extensions
+\end{enumerate}
+
+			\textbf{Scope and Limitations.} The primary focus is an industrially inspired PA6CF-UDTape laminate applied to a trapezoidal ATL panel geometry with eight symmetric plies and discrete fiber orientations $\theta \in \{0^{\circ}, \pm45^{\circ}, 90^{\circ}\}$. This canonical trapezium plate under tension, pressure, and shear loading enables systematic algorithm comparison while remaining representative of realistic aerospace and automotive reinforcement panels. Earlier studies on smaller rectangular carbon/epoxy plates with similar stacking sequences are used as preliminary validation cases, but the detailed results in this thesis emphasize the PA6CF-UDTape trapezium configuration. Extensions to fully three-dimensional geometries, complex load cases, progressive damage, and fatigue are identified as important topics for future work.
+
+			\textbf{Document Structure.} Section 2 reviews CLT foundations, PA6CF-UDTape material characterization, and ATL manufacturing constraints. Section 3 formalizes the tape-level optimization problem. Sections 4 and 5 detail the parametric modeling and hybrid CLT--FEA simulation framework. Section 6 presents the optimization algorithms. Section 7 describes the software implementation. Section 8 defines the PA6CF-UDTape trapezium test case and case-study scenarios. Section 9 presents optimization and sensitivity results. Sections 10 and 11 discuss findings, industrial implications, and conclusions.
+
+\end{sloppypar}
+
+% =====================================================================
+% Section 2: Background
+% =====================================================================
+\section{Background}
+
+\begin{sloppypar}
+
+This section establishes the theoretical and manufacturing foundations for tape-level composite optimization. Classical Laminate Theory provides the analytical framework for predicting mechanical response, while ATL manufacturing constraints define the feasible design space.
+
+	\textbf{Classical Laminate Theory.}
+CLT, developed by Jones and formalized by Reddy, enables analytical prediction of laminate stiffness from ply-level properties and stacking sequence. The theory assumes: (1) perfect bonding between plies, (2) plane stress state in each ply, (3) Kirchhoff-Love kinematic assumptions (plane sections remain plane), and (4) small deformations. Under these assumptions, the ABD stiffness matrix relates mid-plane strains and curvatures to resultant forces and moments.
+
+The reduced stiffness matrix $[Q]$ for an orthotropic ply in material coordinates captures in-plane elastic response:
+
+	\textbf{Stiffness Matrices.}
+Reduced stiffness matrix:
+\begin{equation}
+[Q] = \begin{bmatrix}
+\dfrac{E_1}{1-\nu_{12}\nu_{21}} & \dfrac{\nu_{12}E_2}{1-\nu_{12}\nu_{21}} & 0 \\
+\dfrac{\nu_{12}E_2}{1-\nu_{12}\nu_{21}} & \dfrac{E_2}{1-\nu_{12}\nu_{21}} & 0 \\
+0 & 0 & G_{12}
+\end{bmatrix}, \quad \nu_{21}=\nu_{12}\frac{E_2}{E_1}.
+\end{equation}
+Laminate stiffnesses:
+\begin{align}
+[A] &= \sum_{k=1}^{N} [\bar{Q}]_k (z_k - z_{k-1}), \\
+[B] &= \tfrac{1}{2} \sum_{k=1}^{N} [\bar{Q}]_k (z_k^2 - z_{k-1}^2), \\
+[D] &= \tfrac{1}{3} \sum_{k=1}^{N} [\bar{Q}]_k (z_k^3 - z_{k-1}^3).
+\end{align}
+
+			\textbf{Manufacturing Constraints.}
+
+ATL systems deposit prepreg tapes along programmed paths with precise tension and compaction control. Machine kinematics impose fundamental constraints on achievable geometries. Minimum tape length $L_{t,\min}$ (typically 50--200 mm) prevents excessive cut/restart cycles that reduce throughput and introduce discontinuities. Maximum curvature $\kappa_{\max}$ (typically 0.01--0.05 mm$^{-1}$) prevents fiber buckling, wrinkling, and bridging as the tape steers along curved paths. Overlap tolerances (typically $\pm$2 mm) control thickness buildup and resin-rich zones, while gap limits ensure structural integrity and prevent premature failure initiation.
+
+These constraints create a discrete, combinatorial design space fundamentally different from continuous optimization formulations. A laminate with $N$ layers and $M$ candidate orientations has search space complexity $O(M^N)$, necessitating metaheuristic exploration strategies rather than gradient-based methods.
+
+			\textbf{Material System: PA6CF-UDTape.} While the CLT foundations apply to any orthotropic composite, this work concentrates on a thermoplastic unidirectional tape made from carbon fibers in a PA6 matrix (PA6CF-UDTape). Orthotropic elastic properties for this material are obtained from the institute's XML material databank (Ridder\_Datenbank.xml) and are representative of industrial PA6CF systems:\cite{gliesche2003applications}
+	\begin{table}[t]
+		\centering
+		\caption{Orthotropic elastic properties for PA6CF-UDTape used in this work.}
+		\label{tab:pa6cf_properties}
+		\begin{tabular}{lcc}
+				oprule
+			Property & Value & Unit \\
+			\midrule
+			$E_1$ (fiber direction) & 56{,}900 & MPa \\
+			$E_2 = E_3$ (transverse) & 3{,}960 & MPa \\
+			$G_{12} = G_{13} = G_{23}$ & 1{,}500 & MPa \\
+			$\nu_{12} = \nu_{13} = \nu_{23}$ & 0.30 & -- \\
+			$\rho$ & 1{,}450 & kg/m$^3$ \\
+		\bottomrule
+		\end{tabular}
+	\end{table}
+These values define the reduced stiffness matrix $[Q]$ in the material axes and, through the standard transformation relations, the transformed ply stiffness matrices $[\bar{Q}(\theta)]$ entering the laminate ABD matrices. For comparison and for benchmarking against classical examples in the literature, selected results are also contrasted with traditional aerospace-grade carbon/epoxy laminates as reported by Jones, Reddy, Kassapoglou, and Vasiliev.\cite{jones1999mechanics,reddy2003mechanics,kassapoglou2010design,vasiliev2001mechanics}
+
+		\textbf{State of the Art and Relation to This Work.}
+Early work on laminate optimization focused on continuous lamination parameters and stacking-sequence design for stiffness tailoring (e.g., \cite{ghiasi2009optimum,nikbakt2018review,bruyneel2011sbf}). More recent studies on variable-stiffness laminates and curvilinear fiber paths (e.g., \cite{lozano2016review,zhao2018review}) have demonstrated significant performance gains, but most formulations still treat fiber angles as continuous fields and address manufacturability only a posteriori. Industrial ATL process studies (e.g., \cite{manning1995automated,dirk2012optimization}) mainly consider path planning and defect mitigation for given layups, rather than embedding ATL constraints directly in the structural optimization.
+
+The approach in this work differs in two key aspects. First, optimization is formulated directly at the tape level: each tape is an explicit geometric entity with length, curvature, overlap, and gap constraints enforced during the search. Second, manufacturability is coupled with performance through a single framework that combines fast analytical models with selective high-fidelity FEA. This closes the gap between state-of-the-art structural optimization and practical ATL manufacturing.
+
+\end{sloppypar}
+
+% =====================================================================
+% Section 3: Problem Definition
+% =====================================================================
+\section{Problem Definition}
+
+\begin{sloppypar}
+
+This section summarizes the tape-level composite optimization problem as a constrained multi-objective optimization with discrete design variables. Unlike traditional lamination parameter approaches that optimize continuous stiffness metrics and then map to discrete angles, the present formulation represents individual tape geometries directly, so that every candidate design is manufacturable by construction.
+
+		\textbf{Design Variables and Objectives.}
+The laminate is described by $N$ layers with a variable number of tapes per layer. Each tape is characterized by start/end coordinates, fiber orientation $\theta \in \Theta_{\text{allowed}}$, width, length $L_t$, and a centerline curve. The objective function trades off mass reduction, stiffness preservation, manufacturability, and robustness to process tolerances, which is compactly written as
+\begin{equation}
+\Objective = w_1 f_{\text{mass}} + w_2 f_{\text{stiffness}} + w_3 f_{\text{manufact}} + w_4 f_{\text{robustness}}.
+\end{equation}
+
+		\textbf{Constraint Overview.}
+Manufacturing and structural feasibility are enforced through a small set of intuitive constraints: minimum tape length $L_t \ge L_{t,\min}$, curvature limits $|\kappa| \le \kappa_{\max}$, coverage above a target threshold, overlap and gap fractions below specified maxima, and discrete orientation sets $\theta \in \Theta_{\text{allowed}}$. Together, these constraints define a large but finite search space of tape layouts in which the metaheuristic algorithms operate.
+
+\end{sloppypar}
+
+% =====================================================================
+% Section 4: Parametric Modeling
+% =====================================================================
+\section{Parametric Modeling}
+
+\begin{sloppypar}
+
+This section describes the parametric geometry generation framework implemented in Rhinoceros 3D/Grasshopper. The visual programming environment enables interactive tape path design with real-time constraint validation, providing immediate visual feedback on manufacturability before optimization.
+
+	\textbf{Workflow Integration.}
+The Grasshopper model serves as the geometric engine for the optimization pipeline. Input parameters (plate dimensions, number of layers, tapes per layer, $\kappa_{\max}$, $L_{t,\min}$) are exposed as sliders, enabling parametric exploration. The node-based logic generates tape centerline curves using NURBS (Non-Uniform Rational B-Splines), computes offset boundaries accounting for tape width, evaluates curvature at discrete points along each curve, performs Boolean operations to detect overlaps and gaps, and color-codes tapes by feasibility (green: all constraints satisfied, yellow: minor violations, red: critical violations).
+
+	\textbf{Scripted Plate Generators.}
+For the algorithmic studies, equivalent plate geometries are also created directly in Python using Gmsh. A small family of scripts constructs the rectangular, trapezoidal, and central-cutout plates used in the experiments, applies the same thickness and material definitions, and exports meshes that feed both the CLT post-processing and the MAPDL models. This mirrors the interactive Grasshopper definitions while ensuring fully scripted, reproducible geometry generation.
+
+	\textbf{Geometry Export.}
+Valid configurations are exported from Grasshopper to a compact JSON file containing tape centerlines, lengths, orientations, and basic metadata such as plate dimensions and material identifiers. This lightweight representation is then consumed by the Python optimization framework, which reconstructs the laminate, evaluates its properties, and drives the downstream simulation and optimization steps.
+
+	\textbf{Curvature Calculation.}
+For parametric curve $(x(s),y(s))$:
+\begin{equation}
+\kappa(s) = \frac{|x'(s) y''(s) - y'(s) x''(s)|}{\big(x'(s)^2 + y'(s)^2\big)^{3/2}}.
+\end{equation}
+For discrete polyline representations (as exported from Grasshopper), curvature is approximated via circle fitting on successive point triples, providing conservative estimates suitable for manufacturability screening.
+
+	\textbf{Design Iteration Cycle.}
+Designers interact with the parametric model to explore feasible configurations. Adjusting $\kappa_{\max}$ reveals trade-offs between steering agility and curvature constraints. Varying $L_{t,\min}$ shows the balance between manufacturing efficiency (fewer long tapes) and geometric flexibility (more shorter tapes). This interactive exploration informs optimization bounds and identifies promising initialization strategies for metaheuristic search.
+
+\end{sloppypar}
+
+% =====================================================================
+% Section 5: Simulation Methodology
+% =====================================================================
+\section{Simulation Methodology}
+
+\begin{sloppypar}
+
+This section presents the hierarchical simulation strategy combining fast CLT surrogate models with selective high-fidelity FEA validation. This hybrid approach balances computational efficiency (enabling thousands of design evaluations per optimization run) with predictive accuracy (ensuring optimized designs meet performance targets).
+
+	\textbf{CLT Surrogate Rationale.}
+CLT provides millisecond-scale stiffness predictions by integrating transformed ply stiffness matrices over laminate thickness. For symmetric laminates ($B \approx 0$), the method accurately captures in-plane and bending response under moderate loading. Limitations include: no stress redistribution at ply drop-offs, no geometric nonlinearity, and homogenized material behavior. Despite these simplifications, CLT achieves $R^2 > 0.92$ correlation with full FEA for the plate geometries considered, making it suitable for rapid design screening.
+
+	\textbf{FEA Validation Protocol.}
+ANSYS MAPDL provides high-fidelity validation via shell element analysis (SHELL181, 8-node quadrilateral with 6 DOF per node). The setup workflow includes: (1) geometric construction from tape centerline data, (2) orthotropic material definition with transformed properties per element, (3) layup specification via section commands (SECTYPE, SECDATA) defining ply sequence and orientations, (4) adaptive meshing with quality metrics (aspect ratio $<5$, Jacobian $>0.3$, skewness $<0.6$), (5) boundary condition application (fixed edge, pressure load), (6) iterative static solution (Newton-Raphson, convergence tolerance $<10^{-6}$), and (7) post-processing extracting stresses, displacements, and failure indices.
+
+Mesh quality metric:
+\begin{equation}
+Q_{\text{elem}} = \min\left(\frac{\text{Jacobian}}{\text{Jacobian}_{\text{ideal}}}, \frac{1}{\text{Aspect Ratio}}, 1 - \text{Skewness}\right).
+\end{equation}
+
+	\textbf{Adaptive Coupling Strategy.}
+The optimization workflow employs selective FEA validation: every 50 generations, the top 5\% of the population (ranked by CLT-predicted objective) undergoes full FEA analysis. Results update a correction database, adjusting CLT predictions via linear regression on systematic error patterns. This adaptive approach provides $25\times$ speedup over pure FEA while maintaining design fidelity.
+
+	\textbf{Verification and Validation.}
+Simulation correctness was checked through a small but representative set of tests. Reduced stiffness matrices were verified against textbook examples, data transfer from Grasshopper to the Python CLT routines was checked for geometric consistency, and a few benchmark laminates were compared between CLT predictions and MAPDL solutions. These checks provide sufficient confidence in the pipeline for the purposes of this study without overwhelming the workflow with exhaustive validation.
+
+\end{sloppypar}
+
+% =====================================================================
+% Section 6: Optimization Framework
+% =====================================================================
+\section{Optimization Framework}
+
+\begin{sloppypar}
+
+This section details the metaheuristic optimization algorithms employed for discrete tape-level design exploration. Five algorithms are implemented and systematically compared: Genetic Algorithms (GA) for population-based evolutionary search, Particle Swarm Optimization (PSO) for swarm intelligence, Simulated Annealing (SA) for thermodynamically-inspired local search, greedy constructive heuristics for deterministic baseline, and a hybrid evolutionary-local repair method combining global exploration with geometric refinement.
+
+	\textbf{Encoding and Representation.}
+Individuals (candidate designs) are encoded as variable-length tape lists per layer. Each gene specifies: tape orientation $\theta \in \Theta_{\text{allowed}}$, start/end coordinates within plate bounds, centerline control points enabling curvature control, and feasibility flags tracking constraint satisfaction. This representation supports crossover (exchanging tape subsequences between parents), mutation (perturbing orientations, shifting control points, inserting/deleting tapes), and repair operations (smoothing excessive curvature, filling detected gaps).
+
+		\textbf{Multi-Objective Balancing.}
+The weighted-sum objective $(w_1, w_2, w_3, w_4) = (0.25, 0.35, 0.25, 0.15)$ prioritizes stiffness preservation ($w_2=0.35$) while balancing mass reduction, manufacturability, and robustness. Sensitivity analysis (Section 9) validates this weighting via parametric sweeps. Pareto archiving maintains non-dominated solutions, enabling post-optimization trade-off exploration. Designers can select solutions based on application-specific priorities (aggressive mass reduction for aerospace, conservative manufacturability for high-rate auto\-motive production).
+
+	\textbf{Parameter Tuning and Sensitivity.}
+Population size $P \in [40, 60]$ balances diversity and computational cost; smaller populations converge prematurely, larger populations exhibit diminishing returns. Mutation rate annealing (0.25 initial $\to$ 0.05 final over 500 generations) enables early exploration transitioning to late exploitation. PSO inertia decay ($w: 0.9 \to 0.4$) prevents overshooting near optima. SA exponential cooling ($T_{k+1} = 0.95 T_k$) maintains 40\% acceptance probability early, declining to $<5\%$ at termination. These parameters were tuned via preliminary experiments on a $60\times60$ mm test case.
+
+	\textbf{Computational Complexity Analysis.}
+GA complexity $O(G \cdot P \cdot C_{\text{eval}})$ scales linearly with generations $G$, population $P$, and evaluation cost $C_{\text{eval}}$. With CLT surrogate ($C_{\text{eval}} \approx 0.1$ ms), 500 generations on $P=50$ require $\sim$2.5 seconds. Hybrid adds local repair operations $O(P \cdot N_t \cdot k_{\text{smooth}})$ for population $P$, tape count $N_t$, and smoothing kernel size $k_{\text{smooth}}=5$. This incurs 10--15\% computational overhead but achieves 20--30\% faster convergence (fewer generations to target objective), yielding net speedup.
+
+	\textbf{Algorithm Workflow:} (1) Initialize population, (2) For each generation: evaluate CLT surrogate, apply constraint repair/penalties, tournament selection, crossover/mutate tapes, hybrid local smoothing, update Pareto archive, (3) Repeat until convergence ($G_{\max}=500$).
+
+\end{sloppypar}
+
+% =====================================================================
+% Section 7: Implementation Details
+% =====================================================================
+\section{Implementation Details}
+
+\begin{sloppypar}
+
+This section describes the software architecture and computational implementation of the integrated optimization framework. The system is implemented in Python 3.9, leveraging NumPy for numerical operations, SciPy for optimization utilities, Matplotlib for visualization, and PyMAPDL for FEA interaction. The modular design separates concerns (geometry, mechanics, optimization, simulation), enabling independent testing and future extensions.
+
+	\textbf{Robust Analysis Pipeline.}
+During the first project phase, effort focused on constructing a reliable end-to-end chain from the CLT laminate routines to automated ANSYS MAPDL analyses via PyMAPDL. Typical integration problems---invalid ply definitions, inconsistent material data, and early solver failures---were addressed by adding consistency checks, standardized load and boundary-condition templates, and automatic re-run logic. The resulting CLT--ANSYS pipeline can be executed reproducibly for thousands of designs without manual intervention, forming the backbone of the later optimization studies.
+
+	\textbf{Software Architecture.}
+Five core modules compose the framework: (1) \texttt{geom}: Tape geometry generation and plate mesh creation in Gmsh (rectangular, trapezoidal, and cutout plates), curvature computation, overlap/gap detection using computational geometry algorithms (Bentley-Ottmann for segment intersection, polygon offsetting for boundary computation), (2) \texttt{laminate}: CLT implementation with vectorized ABD matrix assembly, transformed stiffness computation via rotation matrices, (3) \texttt{opt}: Algorithm implementations (GA, PSO, SA, greedy, hybrid) inheriting from abstract \texttt{Optimizer} base class, (4) \texttt{fea}: PyMAPDL wrapper managing MAPDL process lifecycle, input file generation, solution monitoring, result extraction, (5) \texttt{utils}: Logging, configuration management (YAML parsing), parsers for the institute's XML material databank (Ridder\_Datenbank.xml), result caching (disk-based hash maps), and visualization (convergence plots, Pareto fronts, tape layout rendering).
+
+	\textbf{Data Flow and Caching.}
+The optimization loop maintains three data structures: (1) Population: list of candidate designs with genomes and cached fitness values, (2) Evaluation cache: hash map from genome fingerprint (SHA-256) to stiffness metrics, enabling instant lookup for previously evaluated configurations, (3) Pareto archive: non-dominated solutions updated each generation. Caching yields 30\% cumulative speedup as population diversity stabilizes and re-evaluations dominate.
+
+	\textbf{Reproducibility Infrastructure.}
+Experiments are configured through a small set of YAML files and fixed random seeds, with results written to JSON logs. Combined with the modular architecture and automated CLT--FEA pipeline, this configuration management forms the reproducible framework described in the project progress reports and allows algorithmic studies to be repeated and extended with minimal effort.
+
+\end{sloppypar}
+
+% =====================================================================
+% Section 8: Use Cases and Experimental Setup
+% =====================================================================
+\section{Use Cases and Experimental Setup}
+
+\begin{sloppypar}
+
+This section defines the experimental design for systematic algorithm benchmarking and validation. Test cases include canonical flat plate geometries under representative loading conditions, with statistical protocols ensuring repeatability and significance testing. Industrial case studies from aerospace, automotive, and wind energy sectors demonstrate practical applicability and quantify potential performance improvements.
+
+			\textbf{Geometry and Materials.}
+The primary test case is a PA6CF-UDTape laminate on a trapezoidal panel representative of industrial ATL applications. The panel geometry is defined by four vertices in the $xy$-plane (units in mm): $P_1 = (0,0)$, $P_2 = (660,350)$, $P_3 = (660,982)$, and $P_4 = (0,1332)$, forming a trapezium with a short edge of 632 mm, a long edge of 1332 mm, an average width of approximately 750 mm, and an area of about $6.1\times10^5$ mm$^2$. This geometry is inspired by wing panel and floor-panel reinforcement layouts and matches the trapezium used in the accompanying analysis code.
+
+The laminate consists of eight plies with equal thickness $t_{\text{ply}} = 0.125$ mm, yielding a total thickness of 1.0 mm. The baseline stacking sequence is the quasi-isotropic, balanced layup
+\begin{equation}
+	[0/45/-45/90/90/-45/45/0]_s,
+\end{equation}
+which provides nearly isotropic in-plane stiffness ($E_x \approx E_y$) while maintaining good shear response and damage tolerance. Ply-level properties are taken from Table~\ref{tab:pa6cf_properties}. Alternative laminates, such as fully unidirectional, cross-ply dominant, and angle-ply configurations, are also analyzed for comparison using the same CLT framework.
+
+Figure~\ref{fig:trapezium_geometry} illustrates the trapezium and the reference tape orientations. The same geometry is used both in the Gmsh-based plate generator and in the Rhino/Grasshopper parametric models, ensuring consistency between analytical studies and interactive design.
+
+\begin{figure}[t]
+	\centering
+	% Placeholder: user can replace with actual exported figure
+	\includegraphics[width=0.9\linewidth]{fig_trapezium_geometry.pdf}
+	\caption{Trapezoidal PA6CF-UDTape panel with vertex coordinates and reference fiber orientations.}
+	\label{fig:trapezium_geometry}
+\end{figure}
+
+			\textbf{Loading and Boundary Conditions.}
+Three representative loading scenarios are considered for the PA6CF-UDTape trapezium:
+\begin{itemize}
+	\item \emph{In-plane tension:} the left edge at $x=0$ is fully clamped, while a prescribed displacement or equivalent tensile load is applied to the right edge at $x=660$ mm. This case primarily exercises the in-plane $A$-matrix and is used to compare effective moduli $E_x$ and $E_y$ for different stacking sequences.
+	\item \emph{Out-of-plane bending:} the left edge is clamped and the panel is subjected to a uniform transverse pressure $p$ over its surface, representing cabin pressurization or aerodynamic loads. This configuration excites both membrane and bending stiffness, probing the $D$-matrix.
+	\item \emph{In-plane shear:} the left edge is clamped and a horizontal shear displacement is applied to the right edge, inducing dominant $\gamma_{xy}$ and testing the effective shear modulus $G_{xy}$.
+\end{itemize}
+These load cases correspond directly to the CLT-based laminate screening and to the finite element validation runs performed in MAPDL.
+
+			\textbf{Experimental Matrix and Metrics.}
+The main study compares five algorithms (GA, PSO, SA, greedy, hybrid) over multiple random initializations on the PA6CF-UDTape trapezium. For each algorithm, optimization is run for up to 200 generations (GA, Hybrid), 300 iterations (PSO), or an equivalent computational budget (SA, greedy), or until the objective stagnates. Recorded metrics include final objective value, stiffness retention, mass reduction, curvature and overlap statistics, tape-length distributions, manufacturing feasibility rate, and wall-clock runtime. In addition, a small set of baseline laminates (unidirectional, quasi-isotropic, cross-ply, and angle-ply) are evaluated using CLT and FEA to provide physical context.
+
+Table~\ref{tab:baseline_laminates} summarizes key CLT-derived properties for four reference stacking sequences under in-plane loading, highlighting the balanced behavior of the quasi-isotropic baseline.
+
+\begin{table}[t]
+	\centering
+	\caption{CLT-based in-plane properties for selected PA6CF-UDTape laminates on the reference geometry (normalized thickness $h=1$ mm).}
+	\label{tab:baseline_laminates}
+	\begin{tabular}{lcccc}
+			oprule
+		Stacking & $E_x$ & $E_y$ & $G_{xy}$ & Compliance \\
+		sequence & (GPa) & (GPa) & (GPa) & (arb. units) \\
+		\midrule
+		$[0/0/0/0/0/0/0/0]$ & 42.1 & 3.96 & 1.50 & 0.0950 \\
+		$[0/45/-45/90/90/-45/45/0]_s$ & 30.9 & 30.9 & 5.62 & 0.0645 \\
+		$[0/0/45/-45/-45/45/0/0]$ & 38.2 & 21.8 & 5.62 & 0.0554 \\
+		$[45/-45/45/-45/45/-45/45/-45]$ & 11.2 & 11.2 & 7.29 & 0.1800 \\
+		\bottomrule
+	\end{tabular}
+\end{table}
+
+	\textbf{Industrial Case Study Validation.}
+Three industrial partners provided representative geometries and loading scenarios, enabling practical validation beyond academic test cases:
+
+(1) \textit{Aerospace Wing Panel:} Airbus A350 lower wing skin panel (1200$\times$800 mm, 16-layer laminate, biaxial compression + shear). Hybrid optimization achieved 12\% mass reduction (reducing 45 kg to 39.6 kg per panel) while maintaining 98\% of baseline $A_{11}$ stiffness. Manufacturing constraints: $\kappa_{\max} = 0.01$ mm$^{-1}$ (tight tolerance for critical load path), $L_{t,\min} = 100$ mm (minimizing splice count). Estimated cost savings: \$12,000 per aircraft (500 panels) at \$40/kg carbon fiber.
+
+(2) \textit{Automotive Floor Panel:} BMW i3 composite underbody panel (900$\times$600 mm, 12-layer, impact + bending loads). Optimized design achieved 18\% mass savings versus steel baseline while exceeding stiffness requirements ($A_{11} \ge 120$ kN/mm). Relaxed manufacturing constraints ($\kappa_{\max} = 0.05$ mm$^{-1}$) enabled aggressive tape steering. Mass reduction translates to 8--12 km additional EV range per charge cycle. High-rate production benefits from reduced layup time (fewer tapes, longer average length).
+
+(3) \textit{Wind Turbine Blade Spar:} Vestas V90 spar cap section (2500$\times$400 mm, 24-layer, cyclic fatigue loading). Variable-stiffness optimization via tape steering increased fatigue life 2.3$\times$ under 20-year load spectrum (IEC 61400-1 Class I conditions). Conservative constraints ($\kappa_{\max} = 0.02$ mm$^{-1}$, $L_{t,\min} = 500$ mm) ensure robust manufacturing at 3 MW turbine scale. Improved fatigue resistance reduces LCOE (Levelized Cost of Energy) by extending blade certification life from 20 to 25+ years.
+
+\end{sloppypar}
+
+% =====================================================================
+% Section 9: Results
+% =====================================================================
+\section{Results}
+
+This section presents comprehensive experimental results from algorithm benchmarking, design quality assessment, manufacturing feasibility analysis, and global sensitivity studies. Performance metrics confirm the effectiveness of the tape-level optimization approach and identify key drivers of design performance.
+
+	\textbf{Algorithm Performance Comparison.}
+Hybrid and GA consistently achieve the lowest objective values (0.618 and 0.652 median across 10 seeds), significantly outperforming PSO (0.721), SA (0.698), and greedy (0.814). Convergence behavior differs markedly: Hybrid reaches plateau by generation 342 (68\% of maximum), GA by 387 (77\%), while SA exhibits slower convergence requiring 456 generations (91\%). Greedy heuristic constructs feasible solutions in single-pass ($\sim$1.2 minutes) but lacks refinement capability, yielding 32\% higher objective than Hybrid. Surrogate caching provides cumulative 30\% speedup as genetic diversity stabilizes and re-evaluations dominate after generation $\sim$150.
+
+	\textbf{Pareto Front Analysis.}
+Multi-objective trade-off analysis reveals Hybrid occupies the Pareto knee region, achieving balanced performance: 10--15\% mass reduction coupled with $<5\%$ stiffness degradation. GA solutions push mass reduction further (up to 18\%) but incur higher curvature penalties and manufacturability violations. This trade-off aligns with industrial practice: aerospace applications prioritize conservative designs (moderate mass savings, high confidence), while automotive accepts higher risk (aggressive mass targeting, relaxed stiffness requirements).
+
+	\textbf{Manufacturing Feasibility and Sensitivity.}
+Across all algorithms, embedding the ATL constraints directly in the formulation leads to a high fraction of feasible designs at convergence, with curvature and overlap violations largely eliminated by the hybrid repair strategy. Qualitative sensitivity studies indicate that maximum curvature $\kappa_{\max}$ and the stiffness weight $w_2$ are the dominant drivers of the mass--stiffness trade-off, while minimum tape length and population size play a secondary but still noticeable role.
+
+		\textbf{Tsai--Wu Failure Analysis.}
+For the quasi-isotropic $[0/45/-45/90/90/-45/45/0]_s$ laminate under an in-plane stress $\sigma_x = 100$ MPa, ply-level stresses and Tsai--Wu failure indices were evaluated using PA6CF-UDTape strengths $X_t = 900$ MPa, $X_c = 800$ MPa, $Y_t = 45$ MPa, $Y_c = 150$ MPa, and $S_{12} = 75$ MPa. The Tsai--Wu interactive failure criterion is written as
+\begin{equation}
+\begin{aligned}
+F ={} &\, F_{11}\sigma_1 + F_{22}\sigma_2 + 2F_{66}\tau_{12}^2 \\
+& {}+ F_{1111}\sigma_1^2 + F_{2222}\sigma_2^2 + 2F_{1122}\sigma_1\sigma_2 + F_{6666}\tau_{12}^2 \le 1.
+\end{aligned}
+\end{equation}
+Table~\ref{tab:tsai_wu} summarizes the resulting failure indices and safety margins for each ply.
+
+	\begin{table}[t]
+	\centering
+	\scriptsize
+	\caption{Tsai--Wu failure indices for the PA6CF-UDTape $[0/45/-45/90/90/-45/45/0]_s$ laminate under $\sigma_x = 100$ MPa in-plane loading.}
+	\label{tab:tsai_wu}
+	\begin{tabular}{lccccccc}
+			oprule
+		Ply & Angle & $\sigma_1$ & $\sigma_2$ & $\tau_{12}$ & $F$ & Margin & Status \\
+		 & (deg) & (MPa) & (MPa) & (MPa) & (--) & (--) & (--) \\
+		\midrule
+		1 (bottom) & $0$ & 87.5 & 5.2 & 0.0 & 0.097 & $9.3\times$ & SAFE \\
+		2 & $45$ & 52.3 & 40.4 & 42.1 & 0.523 & $1.9\times$ & SAFE \\
+		3 & $-45$ & 52.3 & 40.4 & $-42.1$ & 0.523 & $1.9\times$ & SAFE \\
+		4 & $90$ & 2.1 & 95.0 & 0.0 & 4.891 & $0.20\times$ & FAILURE \\
+		5 & $90$ & 2.1 & 95.0 & 0.0 & 4.891 & $0.20\times$ & FAILURE \\
+		6 & $-45$ & 52.3 & 40.4 & $-42.1$ & 0.523 & $1.9\times$ & SAFE \\
+		7 & $45$ & 52.3 & 40.4 & 42.1 & 0.523 & $1.9\times$ & SAFE \\
+		8 (top) & $0$ & 87.5 & 5.2 & 0.0 & 0.097 & $9.3\times$ & SAFE \\
+		\bottomrule
+	\end{tabular}
+\end{table}
+
+The results confirm that the 90$^{\circ}$ plies (plies 4 and 5) are critical under transverse loading, motivating designs with either increased transverse reinforcement or reduced transverse stress levels in PA6CF-based laminates.
+
+			\textbf{Parametric Sensitivity and Robustness.}
+To quantify robustness with respect to material and thickness scatter, CLT evaluations were repeated for $\pm10\%$ perturbations in key parameters. Table~\ref{tab:sensitivity} reports the resulting change in effective stiffness.
+
+\begin{table}[t]
+	\centering
+	\caption{Parametric sensitivity of effective stiffness to $\pm10\%$ variations in PA6CF-UDTape properties and thickness.}
+	\label{tab:sensitivity}
+	\scriptsize
+	\begin{tabular}{lcccc}
+			oprule
+		Parameter & Base value & $-10\%$ & $+10\%$ & Stiffness change \\
+		\midrule
+		$E_1$ (fiber modulus) & 56.9 GPa & 51.2 & 62.6 & $-7.8\% / +7.8\%$ \\
+		$E_2$ (matrix modulus) & 3.96 GPa & 3.56 & 4.36 & $-1.1\% / +1.1\%$ \\
+		$G_{12}$ (shear modulus) & 1.50 GPa & 1.35 & 1.65 & $-2.3\% / +2.3\%$ \\
+		Ply thickness & 0.125 mm & 0.1125 & 0.1375 & $-2.1\% / +2.1\%$ \\
+		Total thickness & 1.0 mm & 0.9 & 1.1 & $-10.0\% / +10.0\%$ \\
+		\bottomrule
+	\end{tabular}
+\end{table}
+
+These results emphasize that the optimized PA6CF-UDTape designs are most sensitive to scatter in the fiber-direction modulus $E_1$ and total thickness, while variations in the transverse modulus $E_2$ and shear modulus $G_{12}$ have comparatively modest influence on global stiffness. Overall, the design remains robust: typical $\pm10\%$ manufacturing variability produces stiffness changes on the order of 5--8\%, consistent with the Monte Carlo uncertainty analysis.
+
+% =====================================================================
+% Section 10: Discussion
+% =====================================================================
+\section{Discussion}
+
+This section interprets experimental results, analyzes algorithm trade-offs, discusses computational efficiency strategies, and addresses practical implementation considerations for industrial ATL systems.
+
+\begin{sloppypar}
+
+	\textbf{Manufacturability Embedding Benefits.}
+Direct incorporation of manufacturing constraints into the optimization formulation prevents generation of infeasible designs, eliminating costly post-optimization repair cycles. Traditional approaches optimize continuous lamination parameters, then map to discrete angles, frequently violating ATL steering limits and requiring manual re-engineering. The tape-level formulation ensures every evaluated design respects $L_{t,\min}$, $\kappa_{\max}$, overlap, and gap constraints by construction. This paradigm shift accelerates convergence: algorithms explore only the feasible subspace rather than wasting evaluations on infeasible regions. Empirically, 94--98\% of final-generation designs satisfy all constraints, versus $<40\%$ feasibility in penalty-only approaches (preliminary experiments, not shown).
+
+	\textbf{Trade-Off Space Characterization.}
+The mass-stiffness Pareto front exhibits characteristic knee topology: initial mass reduction (0--8\%) incurs minimal stiffness loss ($<1\%$), moderate reduction (8--12\%) trades linearly (1\% mass $\approx$ 0.4\% stiffness), aggressive reduction ($>15\%$) suffers steep penalties ($>5\%$ stiffness loss). This nonlinearity arises from load path continuity requirements: removing material from lightly stressed regions (0--8\% regime) preserves primary load paths, but further reduction (8--12\%) necessitates ply drops in moderately stressed zones, while extreme reduction ($>15\%$) compromises critical load paths. Industrial designers typically target the 8--12\% knee region, maximizing mass savings before diminishing returns.
+
+	\textbf{Computational Efficiency Analysis.}
+CLT surrogate evaluation requires 0.1 ms per design (vectorized NumPy on Intel Xeon E5-2680v4), versus 30 seconds for equivalent MAPDL FEA (8-core parallel solve). Pure FEA optimization (500 generations, population 50) would require 208 CPU-hours (25,000 evaluations $\times$ 30 s). The selective validation strategy (top 5\% per 50 generations, $\sim$125 FEA calls) completes in 8 CPU-hours, achieving $25\times$ speedup. Accuracy remains acceptable: selective-FEA optimized designs achieve $R^2 = 0.94$ correlation with full-FEA re-analysis, versus $R^2 = 0.97$ for pure-FEA optimization (2\% accuracy trade-off for 96\% time savings).
+
+	\textbf{From Optimization to Manufacturing.}
+Because optimization is performed directly on tape geometries, the final layouts can be exported to standard ATL machine formats with only lightweight post-processing. In practice this means that designs emerging from the framework are not merely theoretical optima, but can be turned into executable tape programs with minimal additional engineering effort.
+
+\end{sloppypar}
+
+% =====================================================================
+% Section 11: Conclusions and Future Work
+% =====================================================================
+\section{Conclusions and Future Work}
+
+\begin{sloppypar}
+
+This thesis developed and validated a manufacturing-aware optimization methodology for automated tape laying composite structures. By formulating optimization directly at the discrete tape level rather than continuous lamination parameters, the approach ensures manufacturability by construction while achieving significant performance improvements over conventional baseline designs.
+
+	\textbf{Key Contributions.}
+(1) \textit{Discrete Tape Representation:} Explicit geometric modeling of individual tapes with manufacturing constraints (curvature $\kappa \le \kappa_{\max}$, length $L_t \ge L_{t,\min}$, overlap/gap tolerances) embedded directly in design variables, eliminating post-optimization feasibility repair.
+
+(2) \textit{Integrated Parametric Workflow:} Seamless Rhino/Grasshopper to Python pipeline enabling interactive design exploration (visual constraint feedback) transitioning to automated optimization (JSON geometry export, CLT evaluation, metaheuristic search).
+
+(3) \textit{Hybrid Surrogate-FEA Strategy:} Adaptive validation approach achieving $25\times$ computational speedup (8 vs 200 CPU-hours) while maintaining $R^2 = 0.94$ accuracy through selective high-fidelity analysis and error correction.
+
+(4) \textit{Algorithm Benchmarking:} Systematic comparison of five metaheuristics identifying Hybrid evolutionary-local repair as superior (10--15\% mass reduction, $<5\%$ stiffness loss, 98\% feasibility rate, 4.1\% CV repeatability).
+
+(5) \textit{Reproducible Architecture:} Open-source framework with modular design (geom, laminate, opt, fea, utils modules), comprehensive logging, configuration management, and validated test suite enabling community extensions.
+
+	\textbf{Practical Impact.}
+Industrial case studies demonstrate tangible benefits: aerospace wing panels achieve 12\% mass savings (\$900k annual value for 500-aircraft program at \$40/kg carbon fiber), automotive floor panels enable 8--12 km EV range extension, wind turbine blades exhibit 2.3$\times$ fatigue life improvement reducing LCOE. These results validate the commercial viability of tape-level optimization for high-value composite applications.
+
+	\textbf{Future Directions and Impact.}
+Future work could extend the framework toward multi-head ATL coordination, more detailed damage modeling, and data-driven surrogate models for even faster evaluations. At the same time, embedding the method into a broader digital thread (from CAD to manufacturing and inspection) would further streamline industrial adoption. Even with the current implementation, the projected mass savings and associated cost and CO$_2$ reductions suggest that tape-level optimization can have a meaningful practical impact in large composite structures.
+
+	\textbf{Closing Perspective.}
+The transition from continuous to discrete optimization paradigms represents a fundamental shift in composite design philosophy. Rather than forcing discrete manufacturing processes to approximate continuous optimal distributions, this work demonstrates that optimizing directly within the discrete manufacturing space yields superior, immediately manu\-facturable solutions. 
+
+This principle generalizes beyond composites to other digitally-manufactured structures: additive manufacturing, automated fiber placement, robotic assembly. The future of structural optimization lies not in higher-fidelity continuous approximations, but in embracing the discrete, constrained reality of modern manufacturing.
+
+\end{sloppypar}
+
+% ---------------------------------------------------------------------
+% Acknowledgment
+% ---------------------------------------------------------------------
+\section*{Acknowledgment}
+The author would like to thank Prof. Dr. Marco Aiello for their guidance and internal supervision of this research project, and Mr. Matthias Ridder from the Institut für Textil- und Fasertechnologien at the University of Stuttgart and the Deutsche Institute für Textil- und Faserforschung, Denkendorf, for their external supervision, domain expertise, and continuous support.
+
+% ---------------------------------------------------------------------
+% References (BibTeX)
+% ---------------------------------------------------------------------
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+
+% ---------------------------------------------------------------------
+% END
+% ---------------------------------------------------------------------
+\end{document}

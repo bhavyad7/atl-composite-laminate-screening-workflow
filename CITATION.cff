@@ -1,0 +1,16 @@
+cff-version: 1.2.0
+title: "ATL Composite Laminate Screening Workflow"
+message: "If you use this repository, please cite it as follows."
+type: software
+authors:
+  - family-names: "Doshi"
+    given-names: "Bhavya"
+repository-code: "https://github.com/bhavyad7/atl-composite-laminate-screening-workflow"
+abstract: "Reproducible CLT plus MAPDL workflow for automated tape laying laminate screening, optimization traces, and thesis grade artifacts."
+keywords:
+  - automated tape laying
+  - composite laminates
+  - classical laminate theory
+  - MAPDL
+  - reproducible research
+license: MIT

@@ -1,0 +1,287 @@
+% =====================================================================
+% Thesis Skeleton: Automated Tape Laying Optimization (Structure Only)
+% =====================================================================
+% KOMA-Script for German-style formatting (English content)
+\documentclass[12pt,a4paper,oneside]{scrreprt}
+
+% ---------------------------------------------------------------------
+% Packages (minimal compile; extend later as needed)
+% ---------------------------------------------------------------------
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage[english]{babel}
+\usepackage{geometry}
+\geometry{left=2.5cm,right=2.5cm,top=2.5cm,bottom=2.5cm}
+\usepackage{setspace}\onehalfspacing
+\usepackage{csquotes} % for biblatex
+\usepackage{graphicx}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{tabularx}
+\usepackage{multirow}
+\usepackage{siunitx}
+\usepackage{amsmath,amssymb}
+\usepackage{hyperref}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{todonotes}
+\usepackage{bm}
+\usepackage{pdfpages}
+\usepackage{fancyhdr}
+\usepackage{float}
+
+% ---------------------------------------------------------------------
+% Bibliography (placeholder)
+% ---------------------------------------------------------------------
+\usepackage[style=numeric,sorting=none]{biblatex}
+\addbibresource{references.bib} % Provide references.bib later
+
+% ---------------------------------------------------------------------
+% Hyperref setup
+% ---------------------------------------------------------------------
+\hypersetup{colorlinks=true,linkcolor=blue,citecolor=blue,urlcolor=blue,pdfauthor={Your Name},pdftitle={Automated Tape Laying Optimization}}
+
+% ---------------------------------------------------------------------
+% Acronyms (define later) - placeholder environment
+% ---------------------------------------------------------------------
+\newcommand{\acro}[2]{% usage: \acro{ATP}{Automated Tape Placement}
+  \textbf{#1}: #2\\}
+
+% ---------------------------------------------------------------------
+% Custom commands
+% ---------------------------------------------------------------------
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\vect}[1]{\bm{#1}}
+\newcommand{\degree}{\ensuremath{^{\circ}}}
+\newcommand{\Objective}{\mathcal{J}}
+\newcommand{\Constraint}{\mathcal{C}}
+\newcommand{\TODO}[1]{\todo[inline,color=yellow!40]{#1}}
+
+% ---------------------------------------------------------------------
+% Header/Footer
+% ---------------------------------------------------------------------
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[LE,RO]{Automated Tape Laying Optimization}
+\fancyfoot[CE,CO]{\thepage}
+
+% ---------------------------------------------------------------------
+% Document Starts
+% ---------------------------------------------------------------------
+\begin{document}
+
+% ---------------------------------------------------------------------
+% Title Page (Customize later)
+% ---------------------------------------------------------------------
+\begin{titlepage}
+  \centering
+  {\Large University of Stuttgart\\Institute for Textile and Fiber Technologies\\}\vspace{2cm}
+  {\huge\bfseries Optimization of Fiber-Reinforced Composites at the Tape Level\\}\vspace{1.2cm}
+  {\Large A Research Thesis}\vspace{1.2cm}
+  {\large Author: Your Name\\Supervisor: Matthias Ridder\\Date: \today}\vspace{2cm}
+  {\large Version: Structural Skeleton}\vfill
+\end{titlepage}
+
+% ---------------------------------------------------------------------
+% Abstract (English Only)
+% ---------------------------------------------------------------------
+\chapter*{Abstract}
+\TODO{Summarize aims: discrete tape-level optimization incorporating manufacturing constraints (min tape length, steering limits), multi-objective trade-off among stiffness, mass, manufacturability. Provide contributions: parametric model, simulation coupling, algorithm comparison.}
+
+% ---------------------------------------------------------------------
+% Table of Contents, Figures, Tables
+% ---------------------------------------------------------------------
+\tableofcontents
+\listoffigures
+\listoftables
+
+% ---------------------------------------------------------------------
+% Acronyms & Symbols (Populate later)
+% ---------------------------------------------------------------------
+\chapter*{Acronyms}
+\acro{ATL}{Automated Tape Laying}
+\acro{AFP}{Automated Fiber Placement}
+\acro{CLT}{Classical Laminate Theory}
+\acro{FEA}{Finite Element Analysis}
+\acro{GA}{Genetic Algorithm}
+\acro{PSO}{Particle Swarm Optimization}
+\acro{SA}{Simulated Annealing}
+\acro{MAPDL}{Mechanical APDL}
+\acro{ACP}{Ansys Composites PrepPost}
+\acro{DoE}{Design of Experiments}
+\acro{MDO}{Multidisciplinary Design Optimization}
+\TODO{Add further acronyms (e.g., QoI, NSGA-II, etc.)}
+
+\chapter*{List of Symbols}
+\begin{longtable}{ll}
+$E_1, E_2$ & Principal moduli in fiber/transverse direction \\
+$G_{12}$ & In-plane shear modulus \\
+$\nu_{12}$ & Major Poisson's ratio \\
+$Q, \bar{Q}$ & Reduced stiffness matrix / transformed matrix \\
+$A,B,D$ & Laminate stiffness matrices (extensional, coupling, bending) \\
+$\Objective$ & Objective function (composite of performance + penalties) \\
+$\Constraint_i$ & Constraint function $i$ \\
+$\theta$ & Ply orientation angle (deg) \\
+$\rho$ & Density \\
+\TODO{Extend symbol list (steering curvature $\kappa$, tape length $L_t$, etc.)} \\
+\end{longtable}
+
+% =====================================================================
+% Chapter 1: Introduction
+% =====================================================================
+\chapter{Introduction}
+\section{Motivation}\TODO{Importance of lightweight composite structures; manufacturing-aware optimization gap.}
+\section{Problem Statement}\TODO{Discrete tape geometry vs continuous topology methods; need manufacturability constraints.}
+\section{Objectives}\TODO{List primary objectives (parametric model, coupling, algorithm benchmarking, material efficiency).}
+\section{Scope and Limitations}\TODO{Explain focus on flat/near-flat geometry size 70--100 mm, pressure load 420 Pa, 8-layer laminate, thickness assumptions.}
+\section{Thesis Structure}\TODO{Outline chapters.}
+
+% =====================================================================
+% Chapter 2: Background
+% =====================================================================
+\chapter{Background}
+\section{Composite Laminate Fundamentals}\TODO{Laminate stacking sequences, anisotropy, classical laminate theory basics.}
+\section{Automated Tape Laying Process}\TODO{Process description, steering constraints, minimum length, gaps/overlaps tolerance.}
+\section{Manufacturing Constraints}\TODO{Formalize curvature limit, placement sequence, simultaneous head constraint (if applicable).}
+\section{Material Modeling}\TODO{Carbon/Epoxy properties; reference Ridder database; orthotropic vs isotropic.}
+\section{Simulation Tools}\TODO{Role of CLT, MAPDL, ACP, Gmsh in workflow.}
+\section{Existing Optimization Approaches}\TODO{Topology optimization, ply-angle optimization, AFP path planning; identify limitations.}
+
+% =====================================================================
+% Chapter 3: Problem Definition
+% =====================================================================
+\chapter{Problem Definition}
+\section{Design Variables}\TODO{Tape orientations, lengths, start/end coordinates, sequence ordering.}
+\section{Constraints}\TODO{Manufacturability: min length, max steering curvature, coverage, no excessive overlap, layer continuity.}
+\section{Objectives}\TODO{Multi-objective: minimize mass, maximize stiffness (A-matrix surrogate), minimize penalties.}
+\section{Mathematical Formulation}\TODO{Provide optimization problem statement with sets, functions, penalty aggregation.}
+\section{Assumptions}\TODO{Uniform tape width, constant thickness per ply, negligible thermal effects (initial scope).}
+
+% =====================================================================
+% Chapter 4: Parametric Modeling
+% =====================================================================
+\chapter{Parametric Modeling}
+\section{Rhino/Grasshopper Environment}\TODO{Explain parametric scripts for tape geometry generation.}
+\section{Tape Geometry Representation}\TODO{Centerline curves, width offset, curvature calculation.}
+\section{Steering and Curvature Metrics}\TODO{Define $\kappa_{max}$; discretization method.}
+\section{Data Export Interface}\TODO{File formats (JSON, CSV) linking to Python optimization.}
+\section{Figure Placeholders}
+\begin{figure}[H]\centering\fbox{\parbox{0.7\textwidth}{Screenshot: Grasshopper tape layout model}}\caption{Parametric model of tape paths in Grasshopper.}\label{fig:grasshopper_model}\end{figure}
+
+% =====================================================================
+% Chapter 5: Simulation Methodology
+% =====================================================================
+\chapter{Simulation Methodology}
+\section{Classical Laminate Theory Implementation}\TODO{ABD matrix derivation, orientation transformation, reference to `Analysis.py`.}
+\section{Finite Element Modeling}\TODO{Shell vs solid discussion, element selection, mesh density rationale.}
+\section{Material Property Extraction}\TODO{Ridder XML parsing (placeholder).}
+\section{Coupling Strategy}\TODO{Data flow: parametric model -> optimization -> CLT -> MAPDL/ACP validation.}
+\section{Verification}\TODO{Benchmark simple symmetric layup vs literature.}
+\section{Figure Placeholders}
+\begin{figure}[H]\centering\fbox{\parbox{0.7\textwidth}{Screenshot: MAPDL mesh and boundary conditions}}\caption{FEA model setup in MAPDL.}\label{fig:mapdl_mesh}\end{figure}
+
+% =====================================================================
+% Chapter 6: Optimization Framework
+% =====================================================================
+\chapter{Optimization Framework}
+\section{Algorithm Selection}\TODO{Rationale for GA, PSO, SA, Greedy heuristic, Hybrid approach.}
+\section{Representation of Individuals}\TODO{Encoding of tapes: orientation list, sequence, path parameters.}
+\section{Objective Aggregation}\TODO{Weighted sum vs Pareto; penalization terms.}
+\section{Constraint Handling}\TODO{Repair operators, penalty functions, feasibility-first strategies.}
+\section{Algorithm Parameters}\TODO{Population size, iterations (initial: 10 steps; min 5, max 1000), mutation rates.}
+\section{Pseudo-Code}
+\begin{algorithm}[H]\caption{Generic Evolutionary Optimization Loop}\begin{algorithmic}[1]
+\State Initialize population \TODO{Define seeding strategy}
+\For{generation = 1 to $G_{max}$}
+  \State Evaluate objectives using CLT surrogate
+  \State Apply constraint repair / penalties
+  \State Select parents (tournament)
+  \State Crossover and mutate tape sequences
+  \State Local steering smoothing (hybrid step)
+  \State Update best archive / Pareto front
+\EndFor
+\end{algorithmic}\end{algorithm}
+\section{Figure Placeholders}
+\begin{figure}[H]\centering\fbox{\parbox{0.7\textwidth}{Graph: Convergence of objective over iterations}}\caption{Representative convergence behavior of GA run.}\label{fig:convergence}\end{figure}
+
+% =====================================================================
+% Chapter 7: Implementation Details
+% =====================================================================
+\chapter{Implementation Details}
+\section{Software Architecture}\TODO{Modules: geometry generation, CLT evaluator, optimizer core, FEA interface.}
+\section{Data Structures}\TODO{Tape objects, laminate stacks, result caching.}
+\section{Performance Considerations}\TODO{Vectorization, parallel evaluation potential, surrogate reuse.}
+\section{Integration with Existing Code}\TODO{Reference `Analysis.py` functions to compute ABD quickly.}
+\section{Version Control and Reproducibility}\TODO{Describe environment, dependencies, random seed control.}
+\section{Listing Placeholders}
+\begin{lstlisting}[language=Python,caption={Placeholder: Tape orientation evaluation snippet},label={lst:evaluate_tape}]
+# TODO: Insert code example for evaluating laminate stiffness from tape set
+# Example: compute A-matrix surrogate from orientations
+\end{lstlisting}
+
+% =====================================================================
+% Chapter 8: Use Cases and Experimental Setup
+% =====================================================================
+\chapter{Use Cases and Experimental Setup}
+\section{Geometry Definition}\TODO{Plate dimensions: 70--100 mm range; test trapezium vs rectangle.}
+\section{Load Cases}\TODO{Primary: uniform pressure 420 Pa; optional tensile edge displacement.}
+\section{Laminate Baseline}\TODO{Baseline symmetric 8-ply stack; thickness 1 mm per ply or total? Clarify.}
+\section{Experimental Matrix}\TODO{Matrix of algorithms vs load cases; run parameters.}
+\section{Evaluation Metrics}\TODO{Material utilization, stiffness metric, computation time, constraint violations.}
+\section{Figure Placeholder}
+\begin{figure}[H]\centering\fbox{\parbox{0.7\textwidth}{Diagram: Experimental matrix layout}}\caption{Experimental design overview.}\label{fig:experimental_matrix}\end{figure}
+
+% =====================================================================
+% Chapter 9: Results
+% =====================================================================
+\chapter{Results}
+\section{Algorithm Performance}\TODO{Tables summarizing CPU time, iterations, final objective.}
+\section{Optimization Quality}\TODO{Comparison of stiffness vs mass trade-off; Pareto front mention.}
+\section{Manufacturing Feasibility}\TODO{Steering curvature statistics, tape count, overlap metrics.}
+\section{Sensitivity Analysis}\TODO{Impact of changing steering constraint or min length.}
+\section{Figures}
+\begin{figure}[H]\centering\fbox{\parbox{0.7\textwidth}{Heatmap: Material utilization across plate}}\caption{Material utilization distribution for optimized layout.}\label{fig:utilization_heatmap}\end{figure}
+\begin{figure}[H]\centering\fbox{\parbox{0.7\textwidth}{Plot: Tape curvature distribution}}\caption{Curvature distribution of optimized tape paths.}\label{fig:curvature_distribution}\end{figure}
+
+% =====================================================================
+% Chapter 10: Discussion
+% =====================================================================
+\chapter{Discussion}
+\section{Interpretation of Results}\TODO{Explain trade-offs observed.}
+\section{Algorithm Comparison}\TODO{Strengths/weaknesses of GA vs PSO vs SA vs Hybrid.}
+\section{Limitations}\TODO{Simplifications (thermal neglect, flat geometry).}
+\section{Industrial Relevance}\TODO{Material savings, cycle time, integration potential with existing ATL systems.}
+\section{Risk and Robustness}\TODO{Sensitivity to parameter tuning, failure modes.}
+
+% =====================================================================
+% Chapter 11: Conclusions and Future Work
+% =====================================================================
+\chapter{Conclusions and Future Work}
+\section{Summary of Contributions}\TODO{List realized outcomes vs objectives.}
+\section{Conclusions}\TODO{Key findings on manufacturability-aware optimization.}
+\section{Future Work}\TODO{Extensions: thermal effects, curved surfaces, real-time path correction, multi-head coordination.}
+
+% =====================================================================
+% Appendices
+% =====================================================================
+\appendix
+\chapter{Derivations and Extended Theory}\TODO{Full ABD derivation; transformation matrices.}
+\chapter{Algorithm Pseudo-Code Details}\TODO{Expanded pseudocode for each algorithm.}
+\chapter{Extended Result Tables}\TODO{Detailed per-run statistics.}
+
+% ---------------------------------------------------------------------
+% References
+% ---------------------------------------------------------------------
+\printbibliography
+
+% ---------------------------------------------------------------------
+% END
+% ---------------------------------------------------------------------
+\end{document}

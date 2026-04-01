@@ -1,0 +1,560 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Optimization Algorithm for Automated Tape Laying</title>
+    <style>
+        :root {
+            --font-family-display: Arial, sans-serif;
+            --font-weight-display: 600;
+            --font-family-content: Arial, sans-serif;
+            --font-weight-content: 400;
+            --font-size-content: 16px;
+            --line-height-content: 1.4;
+        }
+
+        body.theme-dark {
+            --color-bg-base: #0f172a;
+            --color-bg-elevated: #020617;
+            --color-bg-surface: #1e293b;
+            --color-bg-muted: #334155;
+            --color-text-primary: #f1f5f9;
+            --color-text-secondary: #cbd5e1;
+            --color-text-muted: #94a3b8;
+            --color-text-accent: #38bdf8;
+            --color-primary: #38bdf8;
+            --color-primary-foreground: #0f172a;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: var(--font-family-content);
+            font-weight: var(--font-weight-content);
+            font-size: var(--font-size-content);
+            line-height: var(--line-height-content);
+            overflow-x: hidden;
+        }
+
+        .slide {
+            width: 960px;
+            height: 540px;
+            margin: 0 auto 20px;
+            display: flex;
+            flex-shrink: 0;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .row { flex-direction: row; }
+        .col { flex-direction: column; }
+        .center {
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+        }
+        .items-center { align-items: center; }
+        .items-start { align-items: flex-start; }
+        .fill-width { flex: 1; }
+
+        .gap-lg { gap: 1.5rem; }
+        .gap-md { gap: 1rem; }
+
+        .p-16 { padding: 4rem; }
+        .p-12 { padding: 3rem; }
+        .p-8 { padding: 2rem; }
+
+        .mb-2 { margin-bottom: 0.5rem; }
+        .mb-4 { margin-bottom: 1rem; }
+        .mb-6 { margin-bottom: 1.5rem; }
+        .mb-8 { margin-bottom: 2rem; }
+
+        h1, h2, h3, h4, h5, h6 {
+            font-family: var(--font-family-display);
+            font-weight: var(--font-weight-display);
+            line-height: 1.2;
+            margin: 0;
+        }
+
+        h1 { font-size: 3rem; }
+        h2 { font-size: 2.25rem; }
+        h3 { font-size: 1.75rem; }
+        h4 { font-size: 1.5rem; }
+
+        .text-6xl { font-size: 3.75rem; }
+        .text-5xl { font-size: 3rem; }
+        .text-4xl { font-size: 2.25rem; }
+        .text-3xl { font-size: 1.875rem; }
+        .text-2xl { font-size: 1.5rem; }
+        .text-xl { font-size: 1.25rem; }
+        .text-lg { font-size: 1.125rem; }
+        .text-base { font-size: 1rem; }
+        .text-sm { font-size: 0.875rem; }
+
+        .font-semibold { font-weight: 600; }
+
+        .text-center { text-align: center; }
+        .text-left { text-align: left; }
+
+        ul, ol {
+            margin-left: 2rem;
+            line-height: 1.8;
+        }
+
+        li { margin-bottom: 0.75rem; }
+        li:last-child { margin-bottom: 0; }
+
+        .fill-height { flex: 1; display: flex; flex-direction: column; }
+    </style>
+</head>
+<body class="theme-dark">
+
+    <!-- Slide 1: Title Slide -->
+    <section class="slide p-16 col center" style="background-color: #020617; color: #f1f5f9;">
+        <h1 class="text-6xl mb-4" style="color: #38bdf8;">Optimization Algorithm for Automated Tape Laying</h1>
+        <p class="text-2xl mb-8" style="color: #cbd5e1;">Composite Laminate Design & Reproducible Workflows</p>
+        <p class="text-base" style="color: #94a3b8;">Bhavya Nilesh Doshi | M.Sc. Information Technology</p>
+        <p class="text-sm" style="color: #94a3b8;">University of Stuttgart</p>
+    </section>
+
+    <!-- Slide 2: Research Overview -->
+    <section class="slide p-16 col" style="background-color: #0f172a; color: #f1f5f9;">
+        <h2 class="mb-6" style="color: #38bdf8;">Research Overview</h2>
+        <div class="fill-height">
+            <ul class="text-lg" style="color: #cbd5e1;">
+                <li>Focus: Reproducible workflow for early-stage laminate screening</li>
+                <li>Application: Thermoplastic composite panels via Automated Tape Laying (ATL)</li>
+                <li>Test Case: Trapezoidal (tapered) panel with 8-ply balanced, symmetric stacking sequence</li>
+                <li>Key Achievement: Fully documented, replicable analysis pipeline</li>
+                <li>Tools: Python/Gmsh for geometry, MAPDL for engineering checks</li>
+            </ul>
+        </div>
+    </section>
+
+    <!-- Slide 3: Problem Statement -->
+    <section class="slide p-16 col" style="background-color: #0f172a; color: #f1f5f9;">
+        <h2 class="mb-6" style="color: #38bdf8;">Research Gap & Motivation</h2>
+        <div class="fill-height">
+            <ul class="text-lg" style="color: #cbd5e1;">
+                <li>Early-stage laminate selection often limited by slow simulation loops</li>
+                <li>Published workflows lack documentation for reproducible results</li>
+                <li>Variable-stiffness optimization lacks clear ATL manufacturability constraints</li>
+                <li>Gap between continuous fiber-angle optimization and discrete tape-path generation</li>
+                <li>Need for fast screening methods with documented material provenance</li>
+            </ul>
+        </div>
+    </section>
+
+    <!-- Slide 4: Research Objectives -->
+    <section class="slide p-16 col" style="background-color: #0f172a; color: #f1f5f9;">
+        <h2 class="mb-6" style="color: #38bdf8;">Research Objectives</h2>
+        <div class="fill-height">
+            <ul class="text-lg" style="color: #cbd5e1;">
+                <li>Define reproducible trapezoidal panel test case for ATL studies</li>
+                <li>Compute Classical Laminate Theory (CLT) stiffness measures with clear assumptions</li>
+                <li>Provide scripted geometry and meshing workflow (Python/Gmsh)</li>
+                <li>Export figures/tables from machine-readable outputs for manuscript regeneration</li>
+                <li>Separate completed laminate screening from future tape-level optimization</li>
+            </ul>
+        </div>
+    </section>
+
+    <!-- Slide 5: Scope & Limitations -->
+    <section class="slide p-16 col" style="background-color: #0f172a; color: #f1f5f9;">
+        <h2 class="mb-6" style="color: #38bdf8;">Scope & What This Paper Is NOT</h2>
+        <div class="row gap-lg fill-height">
+            <div class="fill-width" style="background-color: #1e293b; color: #f1f5f9; padding: 2rem;">
+                <h4 style="color: #38bdf8;">Completed:</h4>
+                <p style="color: #cbd5e1;">Laminate screening on trapezoidal panel with CLT analysis</p>
+            </div>
+            <div class="fill-width" style="background-color: #1e293b; color: #f1f5f9; padding: 2rem;">
+                <h4 style="color: #38bdf8;">Future Work:</h4>
+                <p style="color: #cbd5e1;">Tape-path generator, manufacturing constraints, metaheuristic optimization</p>
+            </div>
+        </div>
+    </section>
+
+    <!-- Slide 6: Classical Laminate Theory Foundations -->
+    <section class="slide p-16 col" style="background-color: #0f172a; color: #f1f5f9;">
+        <h2 class="mb-6" style="color: #38bdf8;">Classical Laminate Theory (CLT)</h2>
+        <div class="fill-height">
+            <p class="text-lg mb-4" style="color: #cbd5e1;"><strong>Theory enables analytical prediction of laminate stiffness from ply properties</strong></p>
+            <ul class="text-lg" style="color: #cbd5e1;">
+                <li>Key Assumptions: Perfect ply bonding, plane stress, small deformations</li>
+                <li>ABD Stiffness Matrix: Relates mid-plane strains/curvatures to forces/moments</li>
+                <li>Advantage: Fast millisecond-scale calculations for screening</li>
+                <li>Limitation: No boundary effects, geometric nonlinearity, or through-thickness stresses</li>
+            </ul>
+        </div>
+    </section>
+
+    <!-- Slide 7: Material System -->
+    <section class="slide p-16 col" style="background-color: #0f172a; color: #f1f5f9;">
+        <h2 class="mb-6" style="color: #38bdf8;">Material System: PA6CF Thermoplastic</h2>
+        <div class="row gap-lg fill-height">
+            <div class="fill-width" style="background-color: #1e293b; color: #f1f5f9; padding: 2rem;">
+                <h4 style="color: #38bdf8;">Property</h4>
+                <p style="color: #cbd5e1; font-size: 0.95rem;">E1 (Fiber): 56,900 MPa<br>E2 (Trans): 3,960 MPa<br>G12 (Shear): 1,500 MPa<br>ν12: 0.30<br>Density: 1,450 kg/m³</p>
+            </div>
+            <div class="fill-width" style="background-color: #1e293b; color: #f1f5f9; padding: 2rem;">
+                <h4 style="color: #38bdf8;">System</h4>
+                <p style="color: #cbd5e1;">Carbon fibers in PA6 matrix (Unidirectional tape)</p>
+                <p style="color: #94a3b8; margin-top: 1rem; font-size: 0.85rem;">From institute-maintained XML databank. Values reported explicitly for reproducibility.</p>
+            </div>
+        </div>
+    </section>
+
+    <!-- Slide 8: ATL Manufacturing Constraints -->
+    <section class="slide p-16 col" style="background-color: #0f172a; color: #f1f5f9;">
+        <h2 class="mb-6" style="color: #38bdf8;">ATL Manufacturing Constraints (Motivation)</h2>
+        <div class="fill-height">
+            <p class="text-lg mb-4" style="color: #cbd5e1;"><strong>Practical ATL process constraints not computed in this work:</strong></p>
+            <ul class="text-lg" style="color: #cbd5e1;">
+                <li>Minimum feasible tape/course length</li>
+                <li>Steering curvature limits</li>
+                <li>Tolerance on gaps/overlaps affecting thickness</li>
+                <li>Defect initiation and prevention</li>
+            </ul>
+            <p class="text-sm mt-8" style="color: #94a3b8;">These constraints motivate future tape-level optimizer but are not enforced in current results</p>
+        </div>
+    </section>
+
+    <!-- Slide 9: Laminate Screening Problem -->
+    <section class="slide p-16 col" style="background-color: #0f172a; color: #f1f5f9;">
+        <h2 class="mb-6" style="color: #38bdf8;">Laminate Screening Problem Definition</h2>
+        <div class="fill-height">
+            <ul class="text-lg" style="color: #cbd5e1;">
+                <li>Design variables: Discrete ply angles θ = (θ1, ..., θN) where θk ∈ {0°, ±45°, 90°}</li>
+                <li>Objective: CLT-derived stiffness proxy (compliance-like metric)</li>
+                <li>Screening score: Normalized compliance under prescribed load cases</li>
+                <li>Constraints: Fixed thickness and ply count (8-ply symmetric layup)</li>
+                <li>Ranking: Top candidates for optional MAPDL high-fidelity checks</li>
+            </ul>
+        </div>
+    </section>
+
+    <!-- Slide 10: Screening Metric & Weights -->
+    <section class="slide p-16 col" style="background-color: #0f172a; color: #f1f5f9;">
+        <h2 class="mb-6" style="color: #38bdf8;">Screening Metric & Weight Selection</h2>
+        <div class="fill-height">
+            <p class="text-lg mb-4" style="color: #cbd5e1;"><strong>Normalized compliance-like proxy for relative ranking:</strong></p>
+            <ul class="text-lg" style="color: #cbd5e1;">
+                <li>Metric is comparative, not universal performance measure</li>
+                <li>Weights ωℓ must be justified from documented design scenario</li>
+                <li>Sensitivity analysis tests ranking stability under weight perturbations</li>
+                <li>Falsifiability: Report weights and their rationale transparently</li>
+                <li>Stability metrics: Top-k set overlap, Spearman rank correlation</li>
+            </ul>
+        </div>
+    </section>
+
+    <!-- Slide 11: Parametric Modeling -->
+    <section class="slide p-16 col" style="background-color: #0f172a; color: #f1f5f9;">
+        <h2 class="mb-6" style="color: #38bdf8;">Parametric Modeling & Geometry</h2>
+        <div class="fill-height">
+            <ul class="text-lg" style="color: #cbd5e1;">
+                <li>Interactive CAD: Rhinoceros 3D/Grasshopper for visualization and iteration</li>
+                <li>Reproducible Path: Scripted Python + Gmsh for deterministic geometry/meshing</li>
+                <li>Trapezoidal Panel: Intentionally non-rectangular benchmark geometry</li>
+                <li>Geometry Definition: P1=(0,0), P2=(660,350), P3=(660,982), P4=(0,1332)</li>
+                <li>Export: Deterministic meshes (.msh) with metadata for full reproducibility</li>
+            </ul>
+        </div>
+    </section>
+
+    <!-- Slide 12: Test Case Geometry -->
+    <section class="slide p-16 col" style="background-color: #0f172a; color: #f1f5f9;">
+        <h2 class="mb-6" style="color: #38bdf8;">Test Case: Trapezoidal Panel Specifications</h2>
+        <div class="row gap-lg fill-height">
+            <div class="fill-width" style="background-color: #1e293b; color: #f1f5f9; padding: 2rem;">
+                <h4 style="color: #38bdf8;">Geometry</h4>
+                <p style="color: #cbd5e1; font-size: 0.95rem;">Area: 6.48×10⁵ mm²<br>Width separation: 660 mm<br>Trapezoid: Non-rectangular benchmark</p>
+            </div>
+            <div class="fill-width" style="background-color: #1e293b; color: #f1f5f9; padding: 2rem;">
+                <h4 style="color: #38bdf8;">Laminate</h4>
+                <p style="color: #cbd5e1; font-size: 0.95rem;">Stacking: [0/45/-45/90/90/-45/45/0]<br>Symmetric, balanced, 8-ply<br>Ply thickness: 0.125 mm<br>Total: 1.0 mm</p>
+            </div>
+        </div>
+    </section>
+
+    <!-- Slide 13: Loading Scenarios -->
+    <section class="slide p-16 col" style="background-color: #0f172a; color: #f1f5f9;">
+        <h2 class="mb-6" style="color: #38bdf8;">Loading Scenarios & Boundary Conditions</h2>
+        <div class="fill-height">
+            <ul class="text-lg" style="color: #cbd5e1;">
+                <li><strong>In-plane Tension:</strong> Compare in-plane stiffness, effective moduli Ex, Ey</li>
+                <li><strong>Out-of-plane Pressure:</strong> Optional FE validation case (CLT provides bending stiffness)</li>
+                <li><strong>In-plane Shear:</strong> Compare Gxy trends and shear-relevant ABD components</li>
+            </ul>
+            <p class="text-base mt-8" style="color: #94a3b8;">Boundary conditions kept simple and consistent for ranking laminates, not calibrated to specific ATL fixture</p>
+        </div>
+    </section>
+
+    <!-- Slide 14: Simulation Methodology -->
+    <section class="slide p-16 col" style="background-color: #0f172a; color: #f1f5f9;">
+        <h2 class="mb-6" style="color: #38bdf8;">Simulation Methodology</h2>
+        <div class="row gap-lg fill-height">
+            <div class="fill-width" style="background-color: #1e293b; color: #f1f5f9; padding: 2rem;">
+                <h4 style="color: #38bdf8;">CLT Surrogate</h4>
+                <p style="color: #cbd5e1;">Fast millisecond-scale screening via stiffness matrices</p>
+            </div>
+            <div class="fill-width" style="background-color: #1e293b; color: #f1f5f9; padding: 2rem;">
+                <h4 style="color: #38bdf8;">MAPDL Validation</h4>
+                <p style="color: #cbd5e1;">Optional high-fidelity checks on selected laminates</p>
+            </div>
+            <div class="fill-width" style="background-color: #1e293b; color: #f1f5f9; padding: 2rem;">
+                <h4 style="color: #38bdf8;">Verification</h4>
+                <p style="color: #cbd5e1;">Against textbook examples and consistent CLT routines</p>
+            </div>
+        </div>
+    </section>
+
+    <!-- Slide 15: CLT vs MAPDL Relationship -->
+    <section class="slide p-16 col" style="background-color: #0f172a; color: #f1f5f9;">
+        <h2 class="mb-6" style="color: #38bdf8;">CLT vs MAPDL Relationship</h2>
+        <div class="fill-height">
+            <ul class="text-lg" style="color: #cbd5e1;">
+                <li>CLT operates on laminate definitions independent of mesh</li>
+                <li>CLT produces laminate-level constitutive quantities [A], [B], [D]</li>
+                <li>Gmsh-generated meshes used only for optional FE validation</li>
+                <li>Mesh mapping NOT required for CLT-based screening results</li>
+                <li>Agreement between CLT and MAPDL empirically validated for selected laminates</li>
+            </ul>
+        </div>
+    </section>
+
+    <!-- Slide 16: Candidate Generation & Screening -->
+    <section class="slide p-16 col" style="background-color: #0f172a; color: #f1f5f9;">
+        <h2 class="mb-6" style="color: #38bdf8;">Laminate Screening Procedure</h2>
+        <div class="fill-height">
+            <ul class="text-lg" style="color: #cbd5e1;">
+                <li><strong>Candidate Generation:</strong> Baseline sequences + user-defined/random discrete layups</li>
+                <li><strong>Evaluation:</strong> CLT computes stiffness matrices and screening metrics</li>
+                <li><strong>Ranking:</strong> Candidates ranked by stiffness proxy</li>
+                <li><strong>Robustness:</strong> Sensitivity study on weight perturbations</li>
+                <li><strong>Export:</strong> Top-ranked laminates for optional MAPDL checks</li>
+            </ul>
+        </div>
+    </section>
+
+    <!-- Slide 17: Software Implementation -->
+    <section class="slide p-16 col" style="background-color: #0f172a; color: #f1f5f9;">
+        <h2 class="mb-6" style="color: #38bdf8;">Implementation & Artifact Export</h2>
+        <div class="fill-height">
+            <ul class="text-lg" style="color: #cbd5e1;">
+                <li>Workflow produces: CLT stiffness, geometry/mesh descriptions, optional MAPDL checks</li>
+                <li>Artifact Pipeline: Machine-readable formats (CSV/JSON)</li>
+                <li>Traceability: Automated regeneration of figures/tables from exported outputs</li>
+                <li>Reproducibility: Keeps manuscript consistent with computed outputs, reduces errors</li>
+                <li>Scope: Laminate screening and optional verification, NOT complete ATL optimizer</li>
+            </ul>
+        </div>
+    </section>
+
+    <!-- Slide 18: Key Results - CLT Properties -->
+    <section class="slide p-16 col" style="background-color: #0f172a; color: #f1f5f9;">
+        <h2 class="mb-6" style="color: #38bdf8;">Key Results: CLT-Based In-Plane Properties</h2>
+        <div class="fill-height">
+            <table style="width: 100%; border-collapse: collapse; color: #cbd5e1; font-size: 0.9rem;">
+                <tr style="border-bottom: 1px solid #38bdf8;">
+                    <td style="padding: 0.5rem;"><strong>Stacking Sequence</strong></td>
+                    <td style="padding: 0.5rem;"><strong>Ex (GPa)</strong></td>
+                    <td style="padding: 0.5rem;"><strong>Ey (GPa)</strong></td>
+                    <td style="padding: 0.5rem;"><strong>Gxy (GPa)</strong></td>
+                </tr>
+                <tr style="border-bottom: 1px solid #334155;">
+                    <td style="padding: 0.5rem;">[0/0/0/0/0/0/0/0]</td>
+                    <td style="padding: 0.5rem;">42.1</td>
+                    <td style="padding: 0.5rem;">3.96</td>
+                    <td style="padding: 0.5rem;">1.50</td>
+                </tr>
+                <tr style="border-bottom: 1px solid #334155;">
+                    <td style="padding: 0.5rem;">[0/45/-45/90/90/-45/45/0]</td>
+                    <td style="padding: 0.5rem;">30.9</td>
+                    <td style="padding: 0.5rem;">30.9</td>
+                    <td style="padding: 0.5rem;">5.62</td>
+                </tr>
+                <tr>
+                    <td style="padding: 0.5rem;">[45/-45/45/-45/45/-45/45/-45]</td>
+                    <td style="padding: 0.5rem;">11.2</td>
+                    <td style="padding: 0.5rem;">11.2</td>
+                    <td style="padding: 0.5rem;">7.29</td>
+                </tr>
+            </table>
+            <p class="text-sm mt-4" style="color: #94a3b8;">Quasi-isotropic baseline shows balanced behavior (Ex ≈ Ey)</p>
+        </div>
+    </section>
+
+    <!-- Slide 19: Parametric Sensitivity Analysis -->
+    <section class="slide p-16 col" style="background-color: #0f172a; color: #f1f5f9;">
+        <h2 class="mb-6" style="color: #38bdf8;">Parametric Sensitivity: ±10% Input Variations</h2>
+        <div class="fill-height">
+            <ul class="text-lg" style="color: #cbd5e1;">
+                <li>E1 (Fiber modulus): -7.8% / +7.8% change → <strong>Most sensitive</strong></li>
+                <li>Total thickness: -10% / +10% change → <strong>Highly sensitive</strong></li>
+                <li>G12 (Shear modulus): -2.3% / +2.3% change → Moderate sensitivity</li>
+                <li>E2 (Transverse modulus): -1.1% / +1.1% change → Minor sensitivity</li>
+            </ul>
+            <p class="text-sm mt-6" style="color: #94a3b8;">One-at-a-time perturbations are illustrative local sensitivities, not full uncertainty quantification</p>
+        </div>
+    </section>
+
+    <!-- Slide 20: Limitations of CLT Screening -->
+    <section class="slide p-16 col" style="background-color: #0f172a; color: #f1f5f9;">
+        <h2 class="mb-6" style="color: #38bdf8;">CLT Screening Limitations</h2>
+        <div class="fill-height">
+            <ul class="text-lg" style="color: #cbd5e1;">
+                <li>No boundary-condition realism (edge effects)</li>
+                <li>No local stress concentrations</li>
+                <li>No transverse shear deformation effects</li>
+                <li>No through-thickness stress components</li>
+                <li>Homogenized material behavior only</li>
+                <li>No ply drop-offs or geometric nonlinearity</li>
+            </ul>
+            <p class="text-base mt-6" style="color: #38bdf8;">Solution: Optional MAPDL checks validate deformation trends for selected laminates</p>
+        </div>
+    </section>
+
+    <!-- Slide 21: Reproducibility vs Replicability -->
+    <section class="slide p-16 col" style="background-color: #0f172a; color: #f1f5f9;">
+        <h2 class="mb-6" style="color: #38bdf8;">Reproducibility vs Replicability</h2>
+        <div class="row gap-lg fill-height">
+            <div class="fill-width" style="background-color: #1e293b; color: #f1f5f9; padding: 2rem;">
+                <h4 style="color: #38bdf8;">Numerical Reproducibility</h4>
+                <p style="color: #cbd5e1;">Same scripts and inputs reproduce identical tables/figures</p>
+            </div>
+            <div class="fill-width" style="background-color: #1e293b; color: #f1f5f9; padding: 2rem;">
+                <h4 style="color: #38bdf8;">Physical Replicability</h4>
+                <p style="color: #cbd5e1;">Limited: Material databank is internal, reported as representative inputs not certified allowables</p>
+            </div>
+        </div>
+    </section>
+
+    <!-- Slide 22: Industrial Context & Applications -->
+    <section class="slide p-16 col" style="background-color: #0f172a; color: #f1f5f9;">
+        <h2 class="mb-6" style="color: #38bdf8;">Industrial Applications & Transferability</h2>
+        <div class="fill-height">
+            <ul class="text-lg" style="color: #cbd5e1;">
+                <li><strong>Aerospace:</strong> Wing/skin panels requiring high stiffness-to-weight</li>
+                <li><strong>Automotive:</strong> Floor/underbody panels with crashworthiness constraints</li>
+                <li><strong>Wind Energy:</strong> Blade spar caps subject to cyclic bending loads</li>
+            </ul>
+            <p class="text-base mt-8" style="color: #38bdf8;">Reproducible screening workflows are relevant across all these domains</p>
+        </div>
+    </section>
+
+    <!-- Slide 23: Failure Analysis Note -->
+    <section class="slide p-16 col" style="background-color: #0f172a; color: #f1f5f9;">
+        <h2 class="mb-6" style="color: #38bdf8;">Failure Analysis & Design Standards</h2>
+        <div class="fill-height">
+            <ul class="text-lg" style="color: #cbd5e1;">
+                <li>Defensible failure analysis requires experimentally characterized allowables</li>
+                <li>Material: PA6CF-UDTape certified allowables not available internally</li>
+                <li>Failure indices intentionally NOT reported in this manuscript</li>
+                <li>Standard test methods for composite allowables:</li>
+            </ul>
+            <ul class="text-lg" style="color: #cbd5e1; margin-top: 1rem;">
+                <li style="margin-left: 3rem;">ASTM D3039 (tension), ASTM D3518 (in-plane shear)</li>
+                <li style="margin-left: 3rem;">ASTM D6641 (compression)</li>
+            </ul>
+        </div>
+    </section>
+
+    <!-- Slide 24: Computational Efficiency -->
+    <section class="slide p-16 col" style="background-color: #0f172a; color: #f1f5f9;">
+        <h2 class="mb-6" style="color: #38bdf8;">Computational Efficiency & Key Advantages</h2>
+        <div class="fill-height">
+            <ul class="text-lg" style="color: #cbd5e1;">
+                <li><strong>Speed:</strong> CLT evaluation fast enough for broad design-space exploration</li>
+                <li><strong>Reproducibility:</strong> Scripted geometry/meshing reduces manual overhead</li>
+                <li><strong>Artifact Generation:</strong> Automated pipeline ensures manuscript consistency</li>
+                <li><strong>Design Iteration:</strong> Combined CLT screening + optional high-fidelity validation</li>
+            </ul>
+        </div>
+    </section>
+
+    <!-- Slide 25: Path to Manufacturing-Constrained Optimization -->
+    <section class="slide p-16 col" style="background-color: #0f172a; color: #f1f5f9;">
+        <h2 class="mb-6" style="color: #38bdf8;">Future Work: Manufacturing-Constrained Optimization</h2>
+        <div class="fill-height">
+            <p class="text-lg mb-4" style="color: #cbd5e1;"><strong>To enable full ATL optimization:</strong></p>
+            <ul class="text-lg" style="color: #cbd5e1;">
+                <li>Explicit tape-course geometry generation</li>
+                <li>Quantitatively defined manufacturability metrics (curvature, min length, overlap/gap)</li>
+                <li>Discrete angle set expansion or continuous/lamination-parameter representations</li>
+                <li>Global sensitivity/uncertainty propagation with correlated random variables</li>
+                <li>Metaheuristic optimization (GA/PSO/SA) with complete benchmarking artifacts</li>
+            </ul>
+        </div>
+    </section>
+
+    <!-- Slide 26: Validation Approach for Future Work -->
+    <section class="slide p-16 col" style="background-color: #0f172a; color: #f1f5f9;">
+        <h2 class="mb-6" style="color: #38bdf8;">Recommended Validation Strategy</h2>
+        <div class="fill-height">
+            <ul class="text-lg" style="color: #cbd5e1;">
+                <li>Re-simulate top-N CLT-ranked laminates using layered shell or 3D FEM</li>
+                <li>Test at least two boundary-condition families</li>
+                <li>Include bottom-ranked set for comparison (N ≥ 10)</li>
+                <li>Report rank correlation (Spearman) and error statistics (RMSE)</li>
+                <li>Quantify agreement between CLT screening and high-fidelity predictions</li>
+            </ul>
+        </div>
+    </section>
+
+    <!-- Slide 27: Key Contributions -->
+    <section class="slide p-16 col" style="background-color: #0f172a; color: #f1f5f9;">
+        <h2 class="mb-6" style="color: #38bdf8;">Key Contributions Summary</h2>
+        <div class="fill-height">
+            <ul class="text-lg" style="color: #cbd5e1;">
+                <li>CLT-based discrete stacking-sequence evaluation with documented load cases</li>
+                <li>Scripted geometry/meshing workflow (Python/Gmsh) for reproducibility</li>
+                <li>Repository-backed artifact pipeline regenerating figures/tables from outputs</li>
+                <li>Optional PyMAPDL automation for future higher-fidelity checks</li>
+                <li>Clear separation of completed analysis from planned tape-level optimization</li>
+            </ul>
+        </div>
+    </section>
+
+    <!-- Slide 28: Practical Impact -->
+    <section class="slide p-16 col" style="background-color: #0f172a; color: #f1f5f9;">
+        <h2 class="mb-6" style="color: #38bdf8;">Practical Impact & Broader Context</h2>
+        <div class="fill-height">
+            <ul class="text-lg" style="color: #cbd5e1;">
+                <li>Manufacturing-constrained optimization is crucial for aerospace, automotive, wind</li>
+                <li>Fast surrogate models (CLT) enable broad design-space exploration</li>
+                <li>Selective high-fidelity validation reduces computational cost</li>
+                <li>Thermoplastic composites increasingly used for adaptive/morphing structures</li>
+                <li>Model reduction paired with regression speeds design iteration</li>
+            </ul>
+        </div>
+    </section>
+
+    <!-- Slide 29: Closing Summary -->
+    <section class="slide p-16 col center" style="background-color: #020617; color: #f1f5f9;">
+        <h2 class="text-5xl mb-6" style="color: #38bdf8;">Key Takeaways</h2>
+        <div class="fill-height flex items-center">
+            <ul class="text-xl" style="color: #cbd5e1; list-style: none; padding: 0;">
+                <li style="margin-bottom: 1.5rem;">✓ Reproducible laminate screening workflow for early-stage design</li>
+                <li style="margin-bottom: 1.5rem;">✓ Fast CLT-based evaluation enables broad design-space exploration</li>
+                <li style="margin-bottom: 1.5rem;">✓ Fully documented artifacts ensure numerical reproducibility</li>
+                <li style="margin-bottom: 1.5rem;">✓ Clear pathway to manufacturing-constrained ATL optimization</li>
+            </ul>
+        </div>
+    </section>
+
+    <!-- Slide 30: Thank You -->
+    <section class="slide p-16 col center" style="background-color: #020617; color: #f1f5f9;">
+        <h1 class="text-6xl mb-8" style="color: #38bdf8;">Thank You</h1>
+        <p class="text-2xl mb-8" style="color: #cbd5e1;">Questions & Discussion</p>
+        <p class="text-base" style="color: #94a3b8;">Bhavya Nilesh Doshi | M.Sc. Information Technology</p>
+        <p class="text-base" style="color: #94a3b8;">University of Stuttgart</p>
+    </section>
+
+</body>
+</html>
